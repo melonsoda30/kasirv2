@@ -47,6 +47,7 @@ import {
   useAuthStore,
 } from "@/features/auth/auth-store";
 import { useCashSession } from "@/features/cash-session/cash-session-query";
+import { demoResetEnabled } from "@/features/profile/demo-reset-api";
 import { DemoResetButton } from "@/features/profile/demo-reset-button";
 import { refreshStoredProfile } from "@/features/profile/profile-api";
 import { profileImageUrl } from "@/features/profile/profile-image";
@@ -296,7 +297,7 @@ function ProfilePage() {
             </ul>
           </section>
         )}
-        {(import.meta.env.DEV || import.meta.env.MODE === "staging" || import.meta.env.MODE === "demo") && isAdminMode(session) && (
+        {demoResetEnabled && isAdminMode(session) && (
           <DemoResetButton
             className={cn(
               menuRowClass,

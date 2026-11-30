@@ -6,8 +6,9 @@
   "scripts": {
     "test:auth": "node --test tests/auth.test.mjs",
     "dev": "vite --host",
+    "build-prod": "npm run routes:generate && tsc -b && vite build --mode production",
     "build-staging": "npm run routes:generate && tsc -b && vite build --mode staging",
-    "build": "npm run routes:generate && tsc -b && vite build",
+    "build": "npm run build-prod --",
     "routes:generate": "tsr generate",
     "lint": "eslint .",
     "preview": "vite preview"

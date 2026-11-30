@@ -5,7 +5,6 @@ export const transactionStatusOptions = [
   { value: "all", label: "Semua" },
   { value: "pending", label: "Menunggu pembayaran" },
   { value: "completed", label: "Lunas" },
-  { value: "cancelled", label: "Dibatalkan" },
   { value: "refund_partial", label: "Refund parsial" },
   { value: "refund_full", label: "Refund penuh" },
 ] as const;
@@ -19,9 +18,10 @@ export interface SalesFilters {
   status: typeof transactionStatusOptions[number]["value"];
 }
 
-export type TransactionFilters = Partial<Pick<SalesFilters, "dateRange" | "paymentMethod" | "cashier" | "status">> & {
+export type TransactionFilters = Partial<Pick<SalesFilters, "dateRange" | "paymentMethod" | "cashier">> & {
   branchId?: string;
   sales?: string;
+  status?: SalesFilters["status"] | "cancelled";
 };
 
 export const defaultSalesFilters: SalesFilters = {

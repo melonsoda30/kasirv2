@@ -109,25 +109,33 @@ export function hasValidRefreshToken(session: AuthSession) {
   return typeof session.refresh?.token === 'string' && !!session.refresh.token && session.refresh.expiresAt > Date.now()
 }
 
+function isSessionValid(session: AuthSession) {
+  return session.expiresAt > Date.now() || hasValidRefreshToken(session)
+}
+
 function readSession(): AuthSession | null {
-  for (const storage of [sessionStorage, localStorage]) {
-    try {
+  try {
+    for (const storage of [localStorage, sessionStorage]) {
       const raw = storage.getItem(key)
       if (!raw) continue
-      const session = JSON.parse(raw) as AuthSession
-      if (typeof session.token === 'string' && session.token &&
-          typeof session.expiresAt === 'number' && (session.expiresAt > Date.now() || hasValidRefreshToken(session)) &&
-          typeof session.account?.account_username === 'string') return session
+      let session: AuthSession | null = null
+      try { session = JSON.parse(raw) } catch { /* Discard invalid stored data. */ }
+      if (typeof session?.token === 'string' && session.token && typeof session.expiresAt === 'number' &&
+          typeof session.account?.account_username === 'string' && isSessionValid(session)) {
+        if (storage === sessionStorage) localStorage.setItem(key, JSON.stringify(session))
+        try { sessionStorage.removeItem(key) } catch { /* The session is already persistent. */ }
+        return session
+      }
       storage.removeItem(key)
-    } catch { /* An unavailable or invalid stored session requires login. */ }
-  }
+    }
+  } catch { /* An unavailable storage requires login. */ }
   return null
 }
 
 export const useAuthStore = create<{
   session: AuthSession | null
   sessionVersion: number
-  setSession: (session: AuthSession, remember: boolean) => void
+  setSession: (session: AuthSession) => void
   setAdminBranch: (branchId: string) => boolean
   setCashierBranch: (branchId?: string) => boolean
   replaceSessionTokens: (previousToken: string, tokens: Omit<AuthSession, 'account' | 'adminBranchId' | 'cashierBranchId'>, account?: Account) => boolean
@@ -140,15 +148,13 @@ export const useAuthStore = create<{
     const current = get().session
     if (!current) return
     const session = { ...current, account: { ...current.account, ...account } }
-    const storage = localStorage.getItem(key) ? localStorage : sessionStorage
-    storage.setItem(key, JSON.stringify(session))
+    localStorage.setItem(key, JSON.stringify(session))
     set({ session })
   },
-  setSession: (session, remember) => {
+  setSession: (session) => {
     // Storage must succeed before treating login as complete.
-    localStorage.removeItem(key)
     sessionStorage.removeItem(key)
-    ;(remember ? localStorage : sessionStorage).setItem(key, JSON.stringify(session))
+    localStorage.setItem(key, JSON.stringify(session))
     set(({ sessionVersion }) => ({ session, sessionVersion: sessionVersion + 1 }))
   },
   setAdminBranch: (branchId) => {
@@ -156,8 +162,7 @@ export const useAuthStore = create<{
     if (!current || !isAdminMode(current) || !getAdminBranches(current.account).some(({ id }) => id === branchId)) return false
     const session = { ...current, adminBranchId: branchId }
     try {
-      const storage = localStorage.getItem(key) ? localStorage : sessionStorage
-      storage.setItem(key, JSON.stringify(session))
+      localStorage.setItem(key, JSON.stringify(session))
     } catch { /* Keep the selection in memory when session storage is unavailable. */ }
     try { localStorage.setItem(adminBranchPreferenceKey(current.account), branchId) } catch { /* Preferences are optional. */ }
     set({ session })
@@ -169,8 +174,7 @@ export const useAuthStore = create<{
     const session = { ...current, cashierBranchId: branchId }
     if (branchId !== undefined && !getCashierBranch(session)) return false
     try {
-      const storage = localStorage.getItem(key) ? localStorage : sessionStorage
-      storage.setItem(key, JSON.stringify(session))
+      localStorage.setItem(key, JSON.stringify(session))
     } catch { /* Keep the current mode if storage is unavailable. */ }
     set({ session })
     return true
@@ -189,8 +193,7 @@ export const useAuthStore = create<{
       }
       if (!sameStore || !getCashierBranch(session)) delete session.cashierBranchId
     }
-    const storage = localStorage.getItem(key) ? localStorage : sessionStorage
-    storage.setItem(key, JSON.stringify(session))
+    localStorage.setItem(key, JSON.stringify(session))
     set({ session })
     return true
   },
@@ -204,7 +207,7 @@ export const useAuthStore = create<{
 
 export function getAuthSession() {
   const { session, clearSession } = useAuthStore.getState()
-  if (session && session.expiresAt <= Date.now() && !hasValidRefreshToken(session)) {
+  if (session && !isSessionValid(session)) {
     clearSession()
     return null
   }

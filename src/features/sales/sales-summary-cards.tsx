@@ -36,9 +36,11 @@ type SummaryMetric = {
 export function SalesSummaryCards({
   sales,
   summary: apiSummary,
+  hideCancelled = false,
 }: {
   sales: readonly Sale[];
   summary?: SalesSummary;
+  hideCancelled?: boolean;
 }) {
   const metricsId = useId();
   const metricsRef = useRef<HTMLDivElement>(null);
@@ -58,6 +60,7 @@ export function SalesSummaryCards({
     },
   ];
   for (const status of salesBreakdownStatuses) {
+    if (hideCancelled && status === "cancelled") continue;
     const entry = summary.statusBreakdown?.[status];
     if (!entry) continue;
     metrics.push({

@@ -2,6 +2,8 @@ import { request } from "../../lib/api";
 import { getAdminBranch, getAuthSession, getBranchFilterId, isAdminMode, useAuthStore } from "../auth/auth-store";
 import { useOrderStore } from "../orders/order-store";
 
+export const demoResetEnabled = import.meta.env.MODE === "staging" || import.meta.env.MODE === "development";
+
 interface DemoResetResponse {
   status: string;
   msg?: string;
@@ -9,6 +11,7 @@ interface DemoResetResponse {
 }
 
 export async function resetDemoData() {
+  if (!demoResetEnabled) throw new Error("Reset data demo hanya tersedia di staging dan development.");
   if (!isAdminMode(getAuthSession())) throw new Error("Reset hanya tersedia dalam mode admin.");
   const { sessionVersion } = useAuthStore.getState();
   const data = new FormData();

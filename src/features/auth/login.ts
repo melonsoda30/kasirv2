@@ -2,11 +2,12 @@ import { isAxiosError } from 'axios'
 import { authUrl, request } from '../../lib/api'
 import { readAuthSession, type AuthSessionResponse } from './session-tokens'
 
-export async function login(username: string, password: string) {
+export async function login(username: string, password: string, remember = false) {
   const data = new FormData()
   data.set('action', 'login')
   data.set('username', username.trim())
   data.set('password', password)
+  data.set('rememberme', remember ? '1' : '0')
   const response = await request<AuthSessionResponse>({ url: authUrl, method: 'POST', data })
   return readAuthSession(response, 'Login gagal. Periksa username dan password Anda.')
 }

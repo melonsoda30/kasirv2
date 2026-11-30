@@ -24,8 +24,10 @@ registerHooks({
     return nextResolve(specifier, context)
   },
   load(url, context, nextLoad) {
-    if (/\.tsx?$/.test(url) && !url.includes('/node_modules/')) {
-      const source = readFileSync(new URL(url), 'utf8').replaceAll('import.meta.env', '({})')
+    if (/\.tsx?(?:\?|$)/.test(url) && !url.includes('/node_modules/')) {
+      const file = new URL(url)
+      const mode = file.searchParams.get('mode')
+      const source = readFileSync(file, 'utf8').replaceAll('import.meta.env', `(${JSON.stringify({ MODE: mode })})`)
       return { format: 'module', shortCircuit: true, source: ts.transpileModule(source, {
         compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
       }).outputText }
@@ -48,7 +50,7 @@ const { api } = await import('../src/lib/api.ts')
 const { login } = await import('../src/features/auth/login.ts')
 const { AxiosError } = await import('axios')
 
-test('login contract, bearer headers, remembered sessions, expiry and unauthorized responses', async () => {
+test('login sends the remember preference to the API and uses access tokens for protected requests', async () => {
   assert.equal(getAuthSession(), null)
   let sent
   const response = { status: 'success', data: {
@@ -70,7 +72,7 @@ test('login contract, bearer headers, remembered sessions, expiry and unauthoriz
   assert.equal(sent.method, 'post')
   assert.equal(sent.baseURL, 'https://kasirv2.dhcsupplement.co.id/API')
   assert.deepEqual(Object.fromEntries(sent.data.entries()), {
-    action: 'login', username: 'tester', password: 'test-password',
+    action: 'login', username: 'tester', password: 'test-password', rememberme: '0',
   })
   assert.equal(sent.headers.get('Authorization'), undefined)
   assert.ok(Math.abs(session.expiresAt - Date.now() - 86_400_000) < 1000)
@@ -81,7 +83,8 @@ test('login contract, bearer headers, remembered sessions, expiry and unauthoriz
   response.data.refresh = {
     token: 'test-refresh-token', expires_at: '2026-12-19 09:55:50', expires_in: 2_592_000,
   }
-  const updatedSession = await login('tester', 'test-password')
+  const updatedSession = await login('tester', 'test-password', true)
+  assert.equal(sent.data.get('rememberme'), '1')
   assert.equal(updatedSession.token, 'test-access-token')
   assert.equal(updatedSession.sessionId, 'test-session')
   assert.ok(Math.abs(updatedSession.expiresAt - Date.now() - 3_600_000) < 1000)
@@ -103,26 +106,26 @@ test('login contract, bearer headers, remembered sessions, expiry and unauthoriz
   }), [{ id: 'BC-001', name: 'BC-001' }])
   assert.equal('token' in session.account, false)
 
-  useAuthStore.getState().setSession(session, false)
-  assert.equal(localStorage.values.size, 0)
-  assert.equal(sessionStorage.values.size, 1)
-  assert.equal([...sessionStorage.values.values()][0].includes('test-password'), false)
+  useAuthStore.getState().setSession(session)
+  assert.equal(localStorage.values.size, 1)
+  assert.equal(sessionStorage.values.size, 0)
+  assert.equal(localStorage.getItem('kasirv2.auth').includes('test-password'), false)
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-token-only')
-  useAuthStore.getState().setSession(updatedSession, false)
+  useAuthStore.getState().setSession(updatedSession)
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-access-token')
   await login('tester', 'test-password')
   assert.equal(sent.headers.get('Authorization'), undefined)
 
-  useAuthStore.getState().setSession(session, true)
+  useAuthStore.getState().setSession(session)
   assert.equal(localStorage.values.size, 1)
   assert.equal(sessionStorage.values.size, 0)
-  useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 }, true)
+  useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
   assert.equal(getAuthSession(), null)
   assert.equal(localStorage.values.size, 0)
 
-  useAuthStore.getState().setSession(session, true)
+  useAuthStore.getState().setSession(session)
   api.defaults.adapter = async (config) => {
     throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined,
       { config, status: 401, statusText: 'Unauthorized', headers: {}, data: {} })
@@ -138,6 +141,44 @@ test('login contract, bearer headers, remembered sessions, expiry and unauthoriz
   assert.equal(getAuthSession(), null)
 })
 
+test('a session survives a new tab while the server-issued tokens allow it', async (context) => {
+  let now = Date.now()
+  context.mock.method(Date, 'now', () => now)
+  const key = 'kasirv2.auth'
+  const session = { account: { account_username: 'kasir' }, token: 'access', expiresAt: now + 60_000,
+    refresh: { token: 'refresh', expiresAt: now + 120_000 } }
+  const { setSession, clearSession } = useAuthStore.getState()
+  try {
+    setSession(session)
+    assert.equal(sessionStorage.getItem(key), null)
+    const reopened = await import('../src/features/auth/auth-store.ts?new-tab')
+    assert.equal(reopened.getAuthSession().token, session.token)
+
+    now = session.expiresAt
+    const renewable = await import('../src/features/auth/auth-store.ts?new-renewable-tab')
+    assert.equal(renewable.getAuthSession().refresh.token, session.refresh.token)
+
+    now = session.refresh.expiresAt
+    const expired = await import('../src/features/auth/auth-store.ts?new-expired-tab')
+    assert.equal(expired.getAuthSession(), null)
+    assert.equal(getAuthSession(), null)
+    assert.equal(localStorage.getItem(key), null)
+
+    now -= 1
+    sessionStorage.setItem(key, JSON.stringify(session))
+    const migrated = await import('../src/features/auth/auth-store.ts?legacy-ordinary-tab')
+    assert.deepEqual(migrated.getAuthSession(), session)
+    assert.equal(JSON.parse(localStorage.getItem(key)).token, session.token)
+    assert.equal(sessionStorage.getItem(key), null)
+
+    migrated.useAuthStore.getState().clearSession()
+    const loggedOut = await import('../src/features/auth/auth-store.ts?new-logged-out-tab')
+    assert.equal(loggedOut.getAuthSession(), null)
+  } finally {
+    clearSession()
+  }
+})
+
 test('session refresh rotates once for concurrent 401s and replays requests with the new access token', async () => {
   const account = { account_id: '1', account_username: 'tester', account_role: 'admin', event_id: 'EVT-001',
     store: { id: 'EVT-001', all_branches: true, branch_id: 'all', branches: [{ id: 'BC-001' }, { id: 'BC-002' }] } }
@@ -150,7 +191,7 @@ test('session refresh rotates once for concurrent 401s and replays requests with
   } }
   const session = { account, token: 'old-access', expiresAt: Date.now() + 60_000, sessionId: 'same-session',
     refresh: { token: 'old-refresh', expiresAt: Date.now() + 120_000 }, adminBranchId: 'BC-001', cashierBranchId: 'BC-002' }
-  useAuthStore.getState().setSession(session, true)
+  useAuthStore.getState().setSession(session)
   let rotations = 0
   const attempts = []
   function unauthorized(config) {
@@ -189,35 +230,35 @@ test('session refresh rotates once for concurrent 401s and replays requests with
     assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')), rotated)
     assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
 
-    useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 }, false)
+    useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
     assert.ok(getAuthSession(), 'expired access can be restored with a valid refresh token')
     attempts.length = 0
     await api.get('/first')
     assert.equal(rotations, 2)
     assert.deepEqual(attempts, [['/first', 'Bearer new-access']])
-    assert.equal(JSON.parse(sessionStorage.getItem('kasirv2.auth')).refresh.token, 'new-refresh')
+    assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).refresh.token, 'new-refresh')
 
-    useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 }, false)
+    useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
     api.defaults.adapter = async () => { throw new AxiosError('Network error', 'ERR_NETWORK') }
     await assert.rejects(api.get('/first'), /Network error/)
     assert.equal(getAuthSession().refresh.token, 'old-refresh')
 
-    useAuthStore.getState().setSession(session, false)
+    useAuthStore.getState().setSession(session)
     api.defaults.adapter = async (config) => { throw unauthorized(config) }
     await assert.rejects(api.get('/first'))
     assert.equal(getAuthSession(), null)
-    assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
+    assert.equal(localStorage.getItem('kasirv2.auth'), null)
   } finally {
     useAuthStore.getState().clearSession()
   }
 })
 
-test('logout clears the local session and revokes a token rotated by a pending refresh', async () => {
+test('logout clears the local session and sends the access token after refresh', async () => {
   const { logoutSession, refreshAuthSession } = await import('../src/lib/api.ts')
   const account = { account_id: '1', account_username: 'tester' }
   const session = { account, token: 'old-access', expiresAt: Date.now() + 60_000,
     refresh: { token: 'old-refresh', expiresAt: Date.now() + 120_000 }, sessionId: 'same-session' }
-  useAuthStore.getState().setSession(session, false)
+  useAuthStore.getState().setSession(session)
   let finishRefresh
   const waitForLogout = new Promise(resolve => { finishRefresh = resolve })
   const requests = []
@@ -241,8 +282,14 @@ test('logout clears the local session and revokes a token rotated by a pending r
   await Promise.all([refreshing, logout])
   await logoutSession()
   assert.equal(getAuthSession(), null)
-  assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
-  assert.deepEqual(requests, [['/login.php', 'refresh', undefined], ['/login.php', 'logout', 'Bearer new-refresh']])
+  assert.equal(localStorage.getItem('kasirv2.auth'), null)
+  assert.deepEqual(requests, [['/login.php', 'refresh', undefined], ['/login.php', 'logout', 'Bearer new-access']])
+
+  requests.length = 0
+  useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
+  await logoutSession()
+  assert.equal(getAuthSession(), null)
+  assert.deepEqual(requests, [['/login.php', 'refresh', undefined], ['/login.php', 'logout', 'Bearer new-access']])
 })
 
 test('return paths accept internal pages and reject external destinations', () => {
@@ -260,7 +307,7 @@ test('all current pages redirect unauthenticated visitors, while login stays pub
       (error) => error.options.to === '/login' && error.options.search.redirect === pathname)
   }
   assert.doesNotThrow(() => Route.options.beforeLoad({ location: { pathname: '/login', href: '/login' } }))
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   assert.doesNotThrow(() => Route.options.beforeLoad({
     location: { pathname: '/profil', href: '/profil' },
     matches: [{ routeId: '__root__' }, { routeId: '/profil' }],
@@ -297,18 +344,18 @@ test('the root guard grants administrators full access and restricts cashiers to
     matches: [{ routeId: '__root__' }, { routeId }],
   })
   try {
-    useAuthStore.getState().setSession(session, false)
+    useAuthStore.getState().setSession(session)
     for (const route of operational) assert.doesNotThrow(() => open(route))
     for (const route of administrative) {
       assert.throws(() => open(route), (error) => error.options.to === '/' && error.options.replace)
     }
 
-    useAuthStore.getState().setSession({ ...session, account: { ...session.account, event_level: 'administrator', store: adminBranches } }, false)
+    useAuthStore.getState().setSession({ ...session, account: { ...session.account, event_level: 'administrator', store: adminBranches } })
     for (const route of [...operational, ...administrative]) assert.doesNotThrow(() => open(route))
     assert.equal(useAuthStore.getState().setCashierBranch('BC-001'), true)
     for (const route of [...operational, ...administrative]) assert.doesNotThrow(() => open(route))
 
-    useAuthStore.getState().setSession({ ...session, account: { ...session.account, event_level: 'unknown' } }, false)
+    useAuthStore.getState().setSession({ ...session, account: { ...session.account, event_level: 'unknown' } })
     assert.throws(() => open(['/store', '/store']), (error) => error.options.to === '/profil')
     assert.doesNotThrow(() => open(['/profil/edit', '/profil_/edit']))
   } finally {
@@ -323,11 +370,11 @@ test('the legacy order route points cashiers to their home and stays available t
     token: 'test-token-only', expiresAt: Date.now() + 60_000,
   }
   try {
-    useAuthStore.getState().setSession(session, false)
+    useAuthStore.getState().setSession(session)
     assert.throws(() => Route.options.beforeLoad(), (error) => error.options.to === '/' && error.options.replace)
     assert.throws(() => Route.options.beforeLoad({ search: { edit: 'TRX-1', session: 'SES-1' } }),
       (error) => error.options.search.edit === 'TRX-1' && error.options.search.session === 'SES-1')
-    useAuthStore.getState().setSession({ ...session, account: { ...session.account, event_level: 'administrator', store: adminBranches } }, false)
+    useAuthStore.getState().setSession({ ...session, account: { ...session.account, event_level: 'administrator', store: adminBranches } })
     assert.doesNotThrow(() => Route.options.beforeLoad())
     assert.equal(useAuthStore.getState().setCashierBranch('BC-001'), true)
     assert.throws(() => Route.options.beforeLoad(), (error) => error.options.to === '/' && error.options.replace)
@@ -344,17 +391,17 @@ test('admin branch selection is required per login and independent of cashier mo
   const account = { account_id: 'branch-admin', account_username: 'branch-admin', account_role: 'admin', event_level: 'administrator', store: adminBranches }
   const session = { account, token: 'branch-admin-token', expiresAt: Date.now() + 60_000 }
   try {
-    setSession(session, false)
+    setSession(session)
     assert.equal(isAdminMode(getAuthSession()), true)
     assert.equal(getAdminBranch(getAuthSession()), undefined)
     assert.deepEqual(getAdminBranches(account).map(({ id }) => id), ['all', 'BC-001', 'BC-002'])
     assert.equal(setAdminBranch('all'), true)
     assert.equal(getAdminBranch(getAuthSession())?.name, 'Semua cabang')
-    assert.equal(JSON.parse(sessionStorage.getItem('kasirv2.auth')).adminBranchId, 'all')
+    assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).adminBranchId, 'all')
     assert.equal(setAdminBranch('OTHER'), false)
     assert.equal(setAdminBranch('BC-002'), true)
     assert.equal(getAdminBranch(getAuthSession())?.id, 'BC-002')
-    assert.equal(JSON.parse(sessionStorage.getItem('kasirv2.auth')).adminBranchId, 'BC-002')
+    assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).adminBranchId, 'BC-002')
     assert.equal(getAuthSession().account.store.branch_id, 'all')
     assert.equal(setCashierBranch('BC-001'), true)
     assert.equal(isAdminMode(getAuthSession()), false)
@@ -369,12 +416,12 @@ test('admin branch selection is required per login and independent of cashier mo
     assert.equal(setAdminBranch('all'), true)
 
     clearSession()
-    setSession(session, true)
+    setSession(session)
     assert.equal(getAdminBranch(getAuthSession()), undefined)
     assert.equal(getSuggestedAdminBranch(account)?.id, 'all')
     const restricted = { ...account, store: { ...account.store, all_branches: false, branch_id: 'BC-001' } }
     assert.deepEqual(getAdminBranches(restricted).map(({ id }) => id), ['BC-001'])
-    setSession({ ...session, account: restricted }, true)
+    setSession({ ...session, account: restricted })
     assert.equal(getSuggestedAdminBranch(restricted)?.id, 'BC-001')
     assert.equal(setAdminBranch('all'), false)
     assert.equal(setAdminBranch('BC-002'), false)
@@ -392,7 +439,7 @@ test('admin cashier mode requires an assigned branch and keeps the account on to
   const account = { account_id: '1', account_username: 'admin', account_role: 'admin', event_level: 'administrator', store: adminBranches }
   const session = { account, token: 'original-token', expiresAt: Date.now() + 60_000 }
   try {
-    setSession(session, true)
+    setSession(session)
     assert.equal(setCashierBranch('all'), false)
     assert.equal(setCashierBranch('OTHER'), false)
     assert.equal(setCashierBranch('BC-001'), true)
@@ -420,7 +467,7 @@ test('admin cashier mode requires an assigned branch and keeps the account on to
 
     clearSession()
     assert.equal(localStorage.getItem('kasirv2.auth'), null)
-    setSession(session, false)
+    setSession(session)
     assert.equal(getAuthSession().cashierBranchId, undefined)
   } finally {
     clearSession()
@@ -432,9 +479,9 @@ test('the add-user page allows administrators and redirects cashiers to the user
   const account = { account_id: '1', account_username: 'tester', account_role: 'kasir' }
   const session = { account, token: 'test-token-only', expiresAt: Date.now() + 60_000 }
   try {
-    useAuthStore.getState().setSession(session, false)
+    useAuthStore.getState().setSession(session)
     assert.throws(() => Route.options.beforeLoad(), (error) => error.options.to === '/users')
-    useAuthStore.getState().setSession({ ...session, account: { ...account, account_role: '', event_level: 'administrator' } }, false)
+    useAuthStore.getState().setSession({ ...session, account: { ...account, account_role: '', event_level: 'administrator' } })
     assert.doesNotThrow(() => Route.options.beforeLoad())
   } finally {
     useAuthStore.getState().clearSession()
@@ -479,7 +526,7 @@ test('admin user mutations encode optional credentials, branch placement, binary
   const session = { account: { account_username: 'tester', account_id: '1' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }
   const photo = new File(['photo'], 'profile.png', { type: 'image/png' })
   const calls = []
-  useAuthStore.getState().setSession(session, false)
+  useAuthStore.getState().setSession(session)
   try {
     api.defaults.adapter = async (config) => {
       assert.equal(config.url, '/admin/setting')
@@ -568,7 +615,7 @@ test('legacy dashboard endpoints accept independent report periods and daily shi
   useAuthStore.getState().setSession({
     account: { account_username: 'tester', account_role: 'admin' },
     token: 'test-token-only', expiresAt: Date.now() + 60_000,
-  }, false)
+  })
   try {
     api.defaults.adapter = async (config) => {
       assert.equal(config.url, '/admin/dashboard.php')
@@ -736,7 +783,7 @@ test('product catalog maps API records and sends the requested branch with beare
     sent = config
     return { config, status: 200, headers: {}, data: { status: 'success', msg: 'Successfully Get Product', data: [menu] } }
   }
-  useAuthStore.getState().setSession({ account: { account_username: 'tester', event_id: 'store-0328' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester', event_id: 'store-0328' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   const products = await fetchProducts()
   assert.equal(sent.url, '/admin/product')
   assert.equal(sent.method, 'get')
@@ -804,7 +851,7 @@ test('Order reads list_product with the requested sort and preserves the server 
   useAuthStore.getState().setSession({
     account: { account_id: '2', account_username: 'kasir', event_level: 'kasir' },
     token: 'test-token-only', expiresAt: Date.now() + 60_000,
-  }, false)
+  })
   try {
     let sort = 'manual'
     let branchId
@@ -870,7 +917,7 @@ test('product reorder posts a bulk list with the cashier session and propagates 
   useAuthStore.getState().setSession({
     account: { account_id: '2', account_username: 'kasir', event_level: 'kasir' },
     token: 'cashier-test-token', expiresAt: Date.now() + 60_000,
-  }, false)
+  })
   try {
     let denied = false
     api.defaults.adapter = async (config) => {
@@ -931,7 +978,7 @@ test('POS payment methods preserve custom codes and read the active PPN rate', a
   useAuthStore.getState().setSession({
     account: cashier,
     token: 'test-token-only', expiresAt: Date.now() + 60_000,
-  }, false)
+  })
   try {
     api.defaults.adapter = async (config) => {
       assert.equal(config.url, '/transaction/trx')
@@ -1107,7 +1154,7 @@ test('POS payment methods preserve custom codes and read the active PPN rate', a
 test('product status posts active/noactive and accepts only successful API responses', async () => {
   const { updateProductStatus, mapProductRecord } = await import('../src/features/products/product-api.ts')
   let sent
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   api.defaults.adapter = async (config) => {
     sent = config
     return { config, status: 200, headers: {}, data: { status: 'success', msg: 'Successfully Activated' } }
@@ -1177,7 +1224,7 @@ test('add and edit products send store IDs, discounts, binary images and stock s
     sent = config
     return { config, status: 200, headers: {}, data: { status: 'success', msg: 'Saved' } }
   }
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   const input = {
     eventId: 'store-0328', category: 'satuan', image: null, name: 'Test', price: '100000',
     description: 'Test description', discount: '10', discountType: 'Persentase (%)', useStock: true,
@@ -1264,7 +1311,7 @@ test('copying a product sends the source SKU and the initial stock to copy_produ
   useAuthStore.getState().setSession({
     account: { account_username: 'tester', store: { id: 'STORE-01', all_branches: true, branches } },
     token: 'test-token-only', expiresAt: Date.now() + 60_000,
-  }, false)
+  })
   api.defaults.adapter = async (config) => {
     assert.equal(config.url, '/admin/product')
     if (config.method === 'get') {
@@ -1312,7 +1359,7 @@ test('store API unwraps active stores with their branches and days', async () =>
     store_days: [{ days: 'days 1', date: '2026-11-10' }],
   }
   let sent
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   api.defaults.adapter = async (config) => {
     sent = config
     return { config, status: 200, headers: {}, data: { status: 'success', msg: 'Successfully Get Store', data: [store] } }
@@ -1336,7 +1383,7 @@ test('admin branch changes send the required fields and preserve the server reje
   const branch = { id: 'BC-001', name: 'Kemang' }
   const created = { store_id: 'EVT-001', branch, branches: [branch] }
   const calls = []
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   try {
     api.defaults.adapter = async (config) => {
       assert.equal(config.url, '/admin/store')
@@ -1398,14 +1445,15 @@ test('transaction queries send supported filters, user IDs, exact payment codes 
     assert.deepEqual(transactionListParams({ status }, ''), { action: 'list_trx', status })
     assert.deepEqual(transactionListParams({ status }, '', 'next-page'), { action: 'list_trx', status, cursor: 'next-page' })
   }
-  const { defaultSalesFilters, salesFilterChips } = await import('../src/features/sales/sales-filters.ts')
+  const { defaultSalesFilters, salesFilterChips, transactionStatusOptions } = await import('../src/features/sales/sales-filters.ts')
+  assert.deepEqual(transactionStatusOptions.map(({ value }) => value), ['all', 'pending', 'completed', 'refund_partial', 'refund_full'])
   assert.deepEqual(salesFilterChips({ ...defaultSalesFilters, status: 'refund_full' }, []), [{ key: 'status', label: 'Refund penuh' }])
   let sent
   api.defaults.adapter = async (config) => { sent = config; return { config, status: 200, headers: {}, data: {
     status: 'success', msg: 'Successfully Get Transaction',
     data: { summary: { transaction: [], summary: [], payments: [], 'sales-promotion': [] }, data_trx: [] },
   } } }
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   assert.deepEqual((await fetchTransactions(filters, 'test')).sales, [])
   assert.equal(sent.url, '/transaction/trx')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-token-only')
@@ -1504,6 +1552,19 @@ test('transaction status breakdown preserves zero counts and totals from the API
     summary, data_trx: [], status_breakdown,
   } }).summary.statusBreakdown, expected)
   assert.deepEqual(mapTransactionList({ summary: { ...summary, status_breakdown }, data_trx: [] }).summary.statusBreakdown, expected)
+})
+
+test('sales summary can omit the cancelled card while showing other API statuses', async () => {
+  const { createElement } = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { SalesSummaryCards } = await import('../src/features/sales/sales-summary-cards.tsx')
+  const summary = { transactions: 3, productsSold: 1, total: 10000, change: 0, paymentTotals: {},
+    statusBreakdown: { completed: { count: 1, total: 10000 }, cancelled: { count: 2, total: 0 } } }
+  const salesSummary = renderToStaticMarkup(createElement(SalesSummaryCards, { sales: [], summary, hideCancelled: true }))
+  const userSummary = renderToStaticMarkup(createElement(SalesSummaryCards, { sales: [], summary }))
+  assert.match(salesSummary, /aria-label="Lunas"/)
+  assert.doesNotMatch(salesSummary, /Dibatalkan/)
+  assert.match(userSummary, /aria-label="Dibatalkan"/)
 })
 
 test('empty list responses render as no data while real API errors are preserved', async () => {
@@ -1610,7 +1671,7 @@ test('reports use the authenticated download endpoint and send only supported fi
   const sessions = [{ 'ID Sesi': 'SES-1', Kasir: 'Kasir Demo', Selisih: -5000, 'Nominal Serah Terima': null }]
   let payload = html
   const requests = []
-  useAuthStore.getState().setSession({ account: { account_username: 'kasir' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'kasir' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   try {
     api.defaults.adapter = async (config) => {
       requests.push(config)
@@ -1746,7 +1807,7 @@ test('transaction details fetch selected IDs and use historical images, line tot
   api.defaults.adapter = async (config) => { sent = config; return { config, status: 200, headers: {}, data: {
     status: 'success', msg: 'Successfully Get Transaction Detail', data: response,
   } } }
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   const detail = await fetchTransactionDetail('TRXWHSMEY')
   assert.equal(sent.url, '/transaction/trx')
   assert.deepEqual(sent.params, { action: 'detail_trx', trx_id: 'TRXWHSMEY' })
@@ -2066,7 +2127,7 @@ test('refunds use edit_trx and return the cash amount and net revenue confirmed 
   const partialResponse = { status: 'success', trx_id: partialSale.id, trx_status: 'refund_partial',
     refund: { amount: 7250.5, method: 'cash', reason: 'Harga dikoreksi\nPelanggan setuju' }, omzet: 12729.5 }
   const requests = []
-  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   try {
     api.defaults.adapter = async (config) => {
       assert.equal(config.url, '/transaction/trx')
@@ -2222,7 +2283,7 @@ test('editing pending products recalculates the total and preserves stored payme
   assert.deepEqual(requests.map(({ method }) => method), ['post', 'get', 'post', 'get', 'post'])
 })
 
-test('profile changes upload binary images and preserve authentication and remember preference', async () => {
+test('profile changes upload binary images and preserve the stored session', async () => {
   const { saveProfile } = await import('../src/features/profile/profile-api.ts')
   const { profileImageUrl } = await import('../src/features/profile/profile-image.ts')
   const expiresAt = Date.now() + 60_000
@@ -2236,7 +2297,7 @@ test('profile changes upload binary images and preserve authentication and remem
     return { config, status: 200, headers: {}, data: { status: 'success', msg: 'Profile saved', data: profile } }
   }
   const image = new File(['profile-image'], 'avatar.png', { type: 'image/png' })
-  useAuthStore.getState().setSession(session, true)
+  useAuthStore.getState().setSession(session)
   const result = await saveProfile({ image, username: ' admin ', fullname: ' Jimmy Hermanto ', phone: '' })
   assert.deepEqual(result, { profile, message: 'Profile saved' })
   assert.equal(sent.url, '/profile/profile')
@@ -2266,10 +2327,10 @@ test('profile changes upload binary images and preserve authentication and remem
   const { account_img_version, ...serverAccount } = getAuthSession().account
   useAuthStore.getState().replaceSessionTokens('test-token-only', { token: 'next-token', expiresAt }, serverAccount)
   assert.equal(getAuthSession().account.account_img_version, account_img_version)
-  useAuthStore.getState().setSession(session, false)
+  useAuthStore.getState().setSession(session)
   useAuthStore.getState().updateAccount({ account_email: 'admin@example.com' })
-  assert.equal(localStorage.getItem('kasirv2.auth'), null)
-  assert.equal(JSON.parse(sessionStorage.getItem('kasirv2.auth')).account.account_email, 'admin@example.com')
+  assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
+  assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).account.account_email, 'admin@example.com')
   await saveProfile({ fullname: 'Jimmy' })
   assert.deepEqual(Object.fromEntries(sent.data), { fullname: 'Jimmy', action: 'edit_profile' })
   api.defaults.adapter = async (config) => ({ config, status: 200, headers: {}, data: { status: 'error', msg: 'Update denied' } })
@@ -2282,7 +2343,7 @@ test('opening a restored profile refreshes its account and photo once per page l
   const now = Date.now()
   const account = { account_id: '2', account_username: 'kasir', account_img: '/old.jpg' }
   useAuthStore.getState().setSession({ account, token: 'old-access', expiresAt: now + 60_000,
-    sessionId: 'session-profile', refresh: { token: 'old-refresh', expiresAt: now + 120_000 } }, false)
+    sessionId: 'session-profile', refresh: { token: 'old-refresh', expiresAt: now + 120_000 } })
   assert.equal(refreshStoredProfile(), undefined)
   useAuthStore.setState({ sessionVersion: 0 })
   let requests = 0
@@ -2299,7 +2360,7 @@ test('opening a restored profile refreshes its account and photo once per page l
   try {
     await refreshStoredProfile()
     assert.equal(getAuthSession().account.account_img, '/baru.jpg')
-    assert.equal(JSON.parse(sessionStorage.getItem('kasirv2.auth')).account.account_img, '/baru.jpg')
+    assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).account.account_img, '/baru.jpg')
     assert.equal(refreshStoredProfile(), undefined)
     assert.equal(requests, 1)
   } finally {
@@ -2326,49 +2387,49 @@ test('own password verification and rotation use the profile endpoint and replac
     }
     return { config, status: 200, headers: {}, data: { status: 'success', data: payload } }
   }
-  for (const remember of [true, false]) {
-    useAuthStore.getState().setSession(session, remember)
-    await assert.rejects(verifyCurrentPassword('wrong'), (error) => error.response?.data?.msg === 'Wrong old password')
-    assert.equal(getAuthSession().token, 'old-access')
-    await verifyCurrentPassword(' old password ')
-    assert.equal(sent.method, 'post')
-    assert.equal(sent.url, '/profile/profile')
-    assert.deepEqual(Object.fromEntries(sent.data), { pass: ' old password ', action: 'old_pass' })
-    await changePassword(' new password ')
-    assert.equal(sent.url, '/profile/profile')
-    assert.equal(sent.headers.get('Authorization'), 'Bearer old-access')
-    assert.deepEqual(Object.fromEntries(sent.data), { pass: ' new password ', action: 'new_pass' })
-    const updated = getAuthSession()
-    assert.deepEqual(updated.account, account)
-    assert.equal(updated.token, 'new-access')
-    assert.equal(updated.sessionId, 'next-session')
-    assert.equal(updated.refresh.token, 'new-refresh')
-    assert.equal(updated.refresh.expiresAt - updated.expiresAt, 85_500_000)
-    const storage = remember ? localStorage : sessionStorage
-    assert.deepEqual(JSON.parse(storage.getItem('kasirv2.auth')), updated)
-    assert.equal((remember ? sessionStorage : localStorage).getItem('kasirv2.auth'), null)
-    await api.get('/protected-test')
-    assert.equal(sent.headers.get('Authorization'), 'Bearer new-access')
-  }
+  useAuthStore.getState().setSession(session)
+  await assert.rejects(verifyCurrentPassword('wrong'), (error) => error.response?.data?.msg === 'Wrong old password')
+  assert.equal(getAuthSession().token, 'old-access')
+  await verifyCurrentPassword(' old password ')
+  assert.equal(sent.method, 'post')
+  assert.equal(sent.url, '/profile/profile')
+  assert.deepEqual(Object.fromEntries(sent.data), { pass: ' old password ', action: 'old_pass' })
+  await changePassword(' new password ')
+  assert.equal(sent.url, '/profile/profile')
+  assert.equal(sent.headers.get('Authorization'), 'Bearer old-access')
+  assert.deepEqual(Object.fromEntries(sent.data), { pass: ' new password ', action: 'new_pass' })
 
   const updatedSession = getAuthSession()
-  useAuthStore.getState().setSession(session, false)
+  assert.deepEqual(updatedSession.account, account)
+  assert.equal(updatedSession.token, 'new-access')
+  assert.equal(updatedSession.sessionId, 'next-session')
+  assert.equal(updatedSession.refresh.token, 'new-refresh')
+  assert.equal(updatedSession.refresh.expiresAt - updatedSession.expiresAt, 85_500_000)
+  assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')), updatedSession)
+  assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
+  await api.get('/protected-test')
+  assert.equal(sent.headers.get('Authorization'), 'Bearer new-access')
+
+  useAuthStore.getState().setSession(session)
   api.defaults.adapter = async (config) => {
-    useAuthStore.getState().setSession(updatedSession, false)
+    useAuthStore.getState().setSession(updatedSession)
     throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined,
       { config, status: 401, headers: {}, data: {} })
   }
   await assert.rejects(api.get('/protected-test'))
   assert.equal(getAuthSession().token, 'new-access')
 
-  useAuthStore.getState().setSession(session, false)
+  useAuthStore.getState().setSession(session)
   api.defaults.adapter = async (config) => ({ config, status: 200, headers: {}, data: { status: 'success' } })
   await assert.rejects(changePassword('new password'), /Silakan login kembali/)
   assert.equal(getAuthSession(), null)
 })
 
-test('admin demo reset posts only the action, preserves the session and replaces stale branches and drafts', async () => {
-  const { resetDemoData } = await import('../src/features/profile/demo-reset-api.ts')
+test('demo reset is available only to admins in staging and development', async () => {
+  const { demoResetEnabled, resetDemoData } = await import('../src/features/profile/demo-reset-api.ts?mode=staging')
+  const development = await import('../src/features/profile/demo-reset-api.ts?mode=development')
+  assert.equal(demoResetEnabled, true)
+  assert.equal(development.demoResetEnabled, true)
   const { useOrderStore } = await import('../src/features/orders/order-store.ts')
   const store = { id: 'EVT-002', name: 'Demo', branch_id: 'BC-004', branches: [{ id: 'BC-004', name: 'Cabang lama' }] }
   const account = { account_id: 'admin', account_username: 'admin', account_role: 'admin', store }
@@ -2383,11 +2444,17 @@ test('admin demo reset posts only the action, preserves the session and replaces
     assert.deepEqual(Object.fromEntries(config.data.entries()), { action: 'reset_demo' })
     return { config, status: 200, headers: {}, data: body }
   }
-  useAuthStore.getState().setSession({ ...session, account: { ...account, account_role: 'kasir' } }, false)
+  useAuthStore.getState().setSession({ ...session, account: { ...account, account_role: 'kasir' } })
   try {
     await assert.rejects(resetDemoData(), /mode admin/)
     assert.equal(calls, 0)
-    useAuthStore.getState().setSession(session, false)
+    useAuthStore.getState().setSession(session)
+    for (const mode of ['production', 'demo']) {
+      const disabled = await import(`../src/features/profile/demo-reset-api.ts?mode=${mode}`)
+      assert.equal(disabled.demoResetEnabled, false)
+      await assert.rejects(disabled.resetDemoData(), /hanya tersedia di staging dan development/)
+      assert.equal(calls, 0)
+    }
     useOrderStore.getState().initialize(account.account_id)
     const draft = useOrderStore.getState().createOrder()
     await assert.rejects(resetDemoData(), /Reset gagal/)
@@ -2462,7 +2529,7 @@ test('queued orders remain independent, editable and stock-limited across custom
   assert.equal(store().addItem(untracked, 6), null)
   store().createOrder()
   assert.equal(store().addItem(untracked, 9), null)
-  useAuthStore.getState().setSession({ account: { account_id: 'cashier-B', account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }, false)
+  useAuthStore.getState().setSession({ account: { account_id: 'cashier-B', account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   useAuthStore.getState().clearSession()
   assert.equal(store().orders.length, 0)
 })

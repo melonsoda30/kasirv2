@@ -402,7 +402,11 @@ export function SalesPage({
           )}
           {showTransactions && !userScope && (
             <>
-              <SalesSummaryCards sales={visibleSales} summary={summary} />
+              <SalesSummaryCards
+                sales={visibleSales}
+                summary={summary}
+                hideCancelled
+              />
               <SalesTransactionList
                 key={adminBranchId}
                 sales={visibleSales}

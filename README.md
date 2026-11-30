@@ -6,13 +6,15 @@ Axios, Lucide React, clsx, Zod, TanStack Form, dan Zustand.
 ```sh
 npm ci
 npm run dev
-npm run build
+npm run build-prod
 npm run build-staging
 npm run lint
 ```
 
-Build staging membaca `.env.staging` dan menghasilkan bundle di `dist`.
-Nilai awal `.env.staging` sama dengan `.env.example`.
+`npm run build-prod` membaca `.env.production` dan `npm run build-staging`
+membaca `.env.staging`. Keduanya menghasilkan bundle di `dist`.
+`npm run build` adalah alias untuk `npm run build-prod`.
+Admin dapat memakai Reset Data Demo saat menjalankan `npm run dev` atau build staging.
 
 Geist di-host lokal lewat Fontsource dan menjadi font utama. Tailwind aktif
 melalui plugin Vite dan src/index.css. Ikon tersedia dari lucide-react.
@@ -40,8 +42,8 @@ route bertingkat tetap berjalan.
 
 ## API
 
-Salin .env.example menjadi .env.local dan sesuaikan VITE_API_BASE_URL.
-Default /api. Backend belum tersedia. Variabel VITE_* publik, jangan isi secret.
+Salin `.env.example` menjadi `.env.local` untuk mengatur `VITE_API_BASE_URL` di
+lingkungan lokal. Variabel `VITE_*` bersifat publik. Simpan secret di backend.
 
 - src/lib/api.ts: instance Axios dan request<TResponse, TBody>(), mengembalikan response body.
 - src/lib/query-client.ts: QueryClient, terpasang melalui provider di main.tsx.

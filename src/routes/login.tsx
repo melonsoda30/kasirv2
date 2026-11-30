@@ -43,8 +43,8 @@ function LoginPage() {
     if (busy || !username.trim() || !password) return;
     setBusy(true);
     try {
-      const session = await login(username, password);
-      useAuthStore.getState().setSession(session, remember);
+      const session = await login(username, password, remember);
+      useAuthStore.getState().setSession(session);
       setPassword("");
       await navigate({ href: safeRedirect(search.redirect), replace: true });
     } catch (cause) {

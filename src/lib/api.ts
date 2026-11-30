@@ -68,15 +68,17 @@ export function refreshAuthSession(force = false) {
 export async function logoutSession() {
   const { session, sessionVersion, clearSession } = useAuthStore.getState()
   if (!session) return
-  const refresh = pendingRefresh?.version === sessionVersion ? pendingRefresh.promise : undefined
+  let refresh = pendingRefresh?.version === sessionVersion ? pendingRefresh.promise : undefined
+  if (!refresh && session.expiresAt <= Date.now() && hasValidRefreshToken(session)) {
+    refresh = refreshAuthSession()
+  }
   clearSession()
   // An in-flight refresh may have rotated the token before logout.
   const current = (await refresh?.catch(() => undefined)) ?? session
-  const token = hasValidRefreshToken(current) ? current.refresh?.token : current.token
   const data = new FormData()
   data.set('action', 'logout')
   const response = await request<{ status?: string; msg?: string }>({
-    url: authUrl, method: 'POST', data, headers: { Authorization: `Bearer ${token}` },
+    url: authUrl, method: 'POST', data, headers: { Authorization: `Bearer ${current.token}` },
   })
   if (response?.status !== 'success') throw new Error(response?.msg || 'Gagal mengakhiri sesi di server.')
 }
