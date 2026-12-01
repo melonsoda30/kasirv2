@@ -8,6 +8,7 @@ import {
   Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle,
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { Branch } from "@/features/auth/auth-store";
 import { useSaveBranch } from "./stores-api";
 
@@ -49,6 +50,7 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
 
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get("name") ?? "").trim();
+    const address = String(fields.get("address") ?? "").trim();
     if (!name) {
       setValidationError("Isi nama cabang.");
       return;
@@ -56,8 +58,8 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
 
     setValidationError("");
     save.mutate(editingBranch
-      ? { action: "edit_branch", branchId: editingBranch.id, name }
-      : { action: "add_branch", name },
+      ? { action: "edit_branch", branchId: editingBranch.id, name, address }
+      : { action: "add_branch", name, address },
     { onSuccess: () => setEditor(null) });
   }
 
@@ -73,7 +75,14 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
         <ul className="bento-surface divide-y overflow-hidden">
           {branches.map((branch) => (
             <li key={branch.id} className="flex items-center gap-2 px-4 py-3">
-              <p className="min-w-0 flex-1 text-sm font-medium">{branch.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium wrap-anywhere">{branch.name}</p>
+                {branch.address && (
+                  <p className="mt-1 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+                    {branch.address}
+                  </p>
+                )}
+              </div>
               <Button type="button" variant="outline" size="icon" className="shrink-0"
                 aria-label={`Edit cabang ${branch.name}`}
                 onClick={(event) => openEditor({ type: "edit", branch }, event.currentTarget)}>
@@ -98,10 +107,16 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
             <DrawerDescription className="sr-only">Form pengelolaan cabang toko.</DrawerDescription>
           </DrawerHeader>
           <form key={editingBranch?.id ?? "new"} id="store-branch-form" onSubmit={submit} className="modal-body">
-            <fieldset disabled={save.isPending} className="min-w-0 space-y-2">
-              <label htmlFor="store-branch-name" className="block text-sm font-medium">Nama cabang</label>
-              <Input id="store-branch-name" name="name" defaultValue={editingBranch?.name} required
-                aria-invalid={!!validationError} onChange={() => setValidationError("")} />
+            <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="store-branch-name" className="block text-sm font-medium">Nama cabang</label>
+                <Input id="store-branch-name" name="name" defaultValue={editingBranch?.name} required
+                  aria-invalid={!!validationError} onChange={() => setValidationError("")} />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="store-branch-address" className="block text-sm font-medium">Alamat cabang</label>
+                <Textarea id="store-branch-address" name="address" defaultValue={editingBranch?.address ?? ""} />
+              </div>
             </fieldset>
             {(validationError || save.error) && (
               <p role="alert" className="mt-4 text-sm text-destructive">{validationError || save.error?.message}</p>

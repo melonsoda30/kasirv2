@@ -3,6 +3,7 @@ import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
 import { StoreBranches } from "./store-branches";
+import { StoreEditDrawer } from "./store-edit-drawer";
 import { useStore, type AdminStore } from "./stores-api";
 
 function StoreSummary({ store }: { store: AdminStore }) {
@@ -16,7 +17,7 @@ function StoreSummary({ store }: { store: AdminStore }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <h2 id="store-heading" className="min-w-0 text-base font-semibold">
+          <h2 id="store-heading" className="min-w-0 text-base font-semibold wrap-anywhere">
             {store.store_name}
           </h2>
           {/* <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${active ? "bg-emerald-500/10 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
@@ -26,11 +27,12 @@ function StoreSummary({ store }: { store: AdminStore }) {
         {/* <p className="mt-1 text-xs text-muted-foreground">{store.store_id}</p> */}
         {(store.store_address || store.store_city) && (
           <address className="mt-2 text-sm not-italic text-muted-foreground">
-            {store.store_address && <div>{store.store_address}</div>}
+            {store.store_address && <div className="wrap-anywhere whitespace-pre-line">{store.store_address}</div>}
             {store.store_city && <div>{store.store_city}</div>}
           </address>
         )}
       </div>
+      <StoreEditDrawer key={store.store_id} store={store} />
     </section>
   );
 }

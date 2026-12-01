@@ -21,7 +21,11 @@ export function useOrderProducts(sort: ProductSort = defaultProductSort, enabled
   return useQuery({
     queryKey: ['products', 'order-catalog', account?.account_id, account?.store?.id ?? account?.event_id,
       account?.store?.branch_id, account?.store?.all_branches, branchId, sort],
-    queryFn: ({ signal }) => fetchOrderProducts(signal, sort, branchId),
+    queryFn: async ({ signal }) => {
+      const products = await fetchOrderProducts(signal, sort, branchId)
+      const photoVersion = Date.now()
+      return products.map((product) => product.photo ? { ...product, photoVersion } : product)
+    },
     select: indexProducts,
     enabled: !!account && enabled,
     staleTime: 0,

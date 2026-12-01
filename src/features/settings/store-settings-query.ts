@@ -24,6 +24,17 @@ export type StoreSettings = {
 
 export const settingsUrl = "/admin/setting.php";
 
+export async function clearStoreCache() {
+  const response = await request<{ status: string; msg?: string } | null>({
+    url: settingsUrl,
+    method: "POST",
+    params: { action: "clear_cache" },
+  });
+  if (response?.status !== "success") {
+    throw new Error(response?.msg || "Gagal membersihkan cache.");
+  }
+}
+
 export function isPaymentFeeBearer(value: unknown): value is PaymentFeeBearer {
   return value === "store" || value === "customer";
 }

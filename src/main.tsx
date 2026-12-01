@@ -6,15 +6,18 @@ import { router } from "./router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/query-client";
 import { refreshAuthSession } from "./lib/api";
+import { SessionStartup } from "./features/auth/session-startup";
 import { Toaster } from "sonner";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 
-void refreshAuthSession(true)?.catch(() => undefined);
+const initialRefresh = refreshAuthSession(true)?.catch(() => undefined);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <SessionStartup refresh={initialRefresh}>
+        <RouterProvider router={router} />
+      </SessionStartup>
       <Toaster
         className="kasir-toaster"
         position="top-center"

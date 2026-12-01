@@ -3,6 +3,7 @@ import { Package } from "lucide-react";
 import { cn } from "cn";
 import { SkeletonImage } from "@/components/ui/skeleton-image";
 import { formatCurrency } from "@/lib/currency";
+import { versionImageUrl } from "@/lib/version-image-url";
 import { ProductPrice } from "@/features/products/product-price";
 import type { Product } from "@/features/products/sample-products";
 import type { OrderLine } from "./order-store";
@@ -21,10 +22,11 @@ export function OrderItemRow({
   showDiscount?: boolean;
   quantityControl?: ReactNode;
 }) {
+  const product = catalogProduct ?? item.product;
   const image =
-    item.product.photo ||
-    (item.product.image
-      ? `https://images.unsplash.com/${item.product.image}?auto=format&fit=crop&w=120&q=80`
+    versionImageUrl(product.photo, product.photoVersion) ||
+    (product.image
+      ? `https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=120&q=80`
       : "");
   return (
     <li className="flex items-start gap-3 py-3">

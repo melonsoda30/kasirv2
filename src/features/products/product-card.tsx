@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/drawer";
 import type { Product } from "./sample-products";
 import { cn } from "@/lib/cn";
+import { versionImageUrl } from "@/lib/version-image-url";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateProductStatus } from "./product-api";
 import { ProductCopyDrawer } from "./product-copy-drawer";
@@ -44,7 +45,7 @@ export function ProductImage({
   showActiveStatus?: boolean;
 }) {
   const source =
-    product.photo ||
+    versionImageUrl(product.photo, product.photoVersion) ||
     (product.image
       ? `https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=640&q=80`
       : "");

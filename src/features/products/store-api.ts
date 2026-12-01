@@ -1,4 +1,5 @@
 import { isEmptyListResponse, request } from "../../lib/api";
+import type { Branch } from "../auth/auth-store";
 
 export interface StoreRecord {
   store_id: string;
@@ -6,7 +7,7 @@ export interface StoreRecord {
   store_address: string;
   store_city: string;
   store_status: string;
-  store_branch: { id: string; name: string }[];
+  store_branch: Branch[];
   store_days: { days: string; date: string }[];
 }
 

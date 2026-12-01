@@ -3,6 +3,7 @@ import { create } from 'zustand'
 export interface Branch {
   id: string
   name: string
+  address?: string | null
 }
 
 export interface Account {

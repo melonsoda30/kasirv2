@@ -102,6 +102,7 @@ export function usePaymentMethods(enabled = true, refetchOnMount?: "always", sco
     queryFn: ({ signal }) => fetchPaymentMethods(signal, scope),
     enabled: enabled && !!account,
     refetchOnMount,
+    refetchOnWindowFocus: refetchOnMount ?? true,
     meta: { toast: false },
   });
 }

@@ -1,10 +1,12 @@
 ﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
 import { toast } from "sonner";
 import { PageLayout } from "../components/page-layout";
 import {
   ArrowRight,
   ChevronRight,
+  Eraser,
   LockKeyhole,
   LogOut,
   Pencil,
@@ -45,12 +47,14 @@ import {
   isAdminMode,
   isCashierEventLevel,
   useAuthStore,
+  usesCashierMode,
 } from "@/features/auth/auth-store";
 import { useCashSession } from "@/features/cash-session/cash-session-query";
 import { demoResetEnabled } from "@/features/profile/demo-reset-api";
 import { DemoResetButton } from "@/features/profile/demo-reset-button";
-import { refreshStoredProfile } from "@/features/profile/profile-api";
+import { refreshProfile } from "@/features/profile/profile-api";
 import { profileImageUrl } from "@/features/profile/profile-image";
+import { clearStoreCache } from "@/features/settings/store-settings-query";
 import { logoutSession } from "@/lib/api";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
@@ -112,6 +116,18 @@ function ProfilePage() {
   const account = session?.account;
   const isCashier = isCashierEventLevel(account?.event_level);
   const isAdmin = isAdminAccount(account);
+  const adminMode = isAdminMode(session);
+  const cashierMode = usesCashierMode(session);
+  const queryClient = useQueryClient();
+  const clearCache = useMutation({
+    mutationFn: async () => {
+      await clearStoreCache();
+      if (cashierMode) await queryClient.invalidateQueries();
+    },
+    meta: { toast: false },
+    onSuccess: () => toast.success("Cache berhasil dibersihkan."),
+    onError: (error) => toast.error(error.message || "Gagal membersihkan cache."),
+  });
   const cashierBranch = getCashierBranch(session);
   const branches = getCashierBranches(account?.store);
   const cashSession = useCashSession(isCashier || isAdmin);
@@ -127,7 +143,7 @@ function ProfilePage() {
   const branchInputId = useId();
   const image = profileImageUrl(account?.account_img, account?.account_img_version);
   useEffect(() => {
-    void refreshStoredProfile()?.catch(() => undefined);
+    void refreshProfile()?.catch(() => undefined);
   }, []);
   function switchMode() {
     if (cashierBranch) {
@@ -151,6 +167,22 @@ function ProfilePage() {
     }
     await navigate({ to: "/login", search: { redirect: "/" }, replace: true });
   }
+  const clearCacheRow = (
+    <li>
+      <button
+        type="button"
+        className={cn(menuRowClass, "text-left disabled:opacity-50")}
+        disabled={clearCache.isPending}
+        aria-busy={clearCache.isPending}
+        onClick={() => clearCache.mutate()}
+      >
+        <Eraser className="size-4 shrink-0" aria-hidden="true" />
+        <span className="font-medium">
+          {clearCache.isPending ? "Membersihkan cache…" : "Clear Cache"}
+        </span>
+      </button>
+    </li>
+  );
   return (
     <PageLayout title="Profil" wide={!isCashier}>
       <div
@@ -250,6 +282,7 @@ function ProfilePage() {
                 </Link>
               </li>
             ))}
+            {cashierMode && clearCacheRow}
           </ul>
         </section>
         {!isCashier && (
@@ -294,10 +327,11 @@ function ProfilePage() {
                     </Link>
                   </li>
                 ))}
+              {adminMode && clearCacheRow}
             </ul>
           </section>
         )}
-        {demoResetEnabled && isAdminMode(session) && (
+        {demoResetEnabled && adminMode && (
           <DemoResetButton
             className={cn(
               menuRowClass,

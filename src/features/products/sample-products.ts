@@ -20,6 +20,7 @@ export interface Product {
   categoryName?: string
   image: string
   photo: string
+  photoVersion?: number
   store: string
   storeId?: string
   branchId?: string

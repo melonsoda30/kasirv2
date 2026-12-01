@@ -28,7 +28,6 @@ import {
   SkeletonGroup,
   SkeletonRows,
 } from "@/components/ui/skeleton";
-import { SkeletonImage } from "@/components/ui/skeleton-image";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Drawer,
@@ -49,6 +48,7 @@ import {
   type Account,
 } from "@/features/auth/auth-store";
 import { formatCurrency, formatNominal } from "@/lib/currency";
+import { versionImageUrl } from "@/lib/version-image-url";
 import {
   cashSessionAllowsSales,
   cashSessionOptions,
@@ -435,6 +435,7 @@ function PaymentForm({
   const [cashInput, setCashInput] = useState("");
   const [loadedQr, setLoadedQr] = useState("");
   const [failedQr, setFailedQr] = useState("");
+  const [refreshingQr, setRefreshingQr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
   const saving = useRef(false);
@@ -444,6 +445,7 @@ function PaymentForm({
   const drawerTriggerRef = useRef<HTMLElement | null>(null);
   const cashFormId = useId();
   const method = methods.find((entry) => entry.code === methodCode);
+  const qrImage = versionImageUrl(method?.image ?? "", methodsQuery.dataUpdatedAt);
   const showPaymentSummary = !!method;
 
   useLayoutEffect(() => {
@@ -472,8 +474,13 @@ function PaymentForm({
     methodsQuery.isFetching || methodsQuery.isError;
   const isCash = method?.kind === "cash";
   const isQris = method?.kind === "qris";
+  const qrPending = refreshingQr || methodsQuery.isFetching;
+  const qrLoadFailed = !!qrImage && failedQr === qrImage;
+  const qrHasError = methodsQuery.isError || qrLoadFailed;
+  const qrImagePending = !!qrImage && loadedQr !== qrImage && !qrHasError;
   const unavailableMethod =
-    !method && (drawer === "cash" || drawer === "qris" || drawer === "proof");
+    (drawer === "qris" && !isQris) ||
+    (!method && (drawer === "cash" || drawer === "proof"));
   const confirmingPayment = drawer === "proof" && (!!pendingSale || !isQris);
   const feeList =
     fees ?? (pendingSale ? editableSaleFees(pendingSale, recordedMethod) : []);
@@ -539,6 +546,17 @@ function PaymentForm({
   function openCash(amount = paid) {
     setCashInput(amount === null ? "" : String(amount));
     setDrawer("cash");
+  }
+
+  async function refreshQr() {
+    setRefreshingQr(true);
+    setLoadedQr("");
+    setFailedQr("");
+    try {
+      await methodsQuery.refetch({ cancelRefetch: false });
+    } finally {
+      setRefreshingQr(false);
+    }
   }
 
   function setDrawer(step: DrawerStep | null) {
@@ -967,10 +985,13 @@ function PaymentForm({
               }
               if (isCash) void finish();
               else {
-                setLoadedQr("");
-                setFailedQr("");
                 setSaveError("");
-                setDrawer(isQris && method?.image ? "qris" : "proof");
+                if (isQris) {
+                  void refreshQr();
+                  setDrawer("qris");
+                } else {
+                  setDrawer("proof");
+                }
               }
             }}
           >
@@ -1018,7 +1039,9 @@ function PaymentForm({
                 )}
                 {!unavailableMethod && drawer === "qris" && (
                   <DrawerDescription>
-                    Pindai QRIS untuk membayar {formatCurrency(totals.total)}.
+                    {qrImage && !qrPending && !qrHasError
+                      ? `Pindai QRIS untuk membayar ${formatCurrency(totals.total)}.`
+                      : `Total pembayaran ${formatCurrency(totals.total)}`}
                   </DrawerDescription>
                 )}
                 {!unavailableMethod && drawer === "proof" && (
@@ -1087,25 +1110,30 @@ function PaymentForm({
               )}
               {drawer === "qris" && !unavailableMethod && (
                 <>
-                  <DrawerBody className="payment-step-body">
-                    {method?.image && failedQr !== method.image && (
-                      <SkeletonImage
-                        src={method.image}
+                  <DrawerBody>
+                    {(qrPending || qrImagePending) && (
+                      <SkeletonGroup label="Memuat QRIS terbaru">
+                        <Skeleton className="h-[min(12rem,35dvh)] w-full rounded-none" />
+                      </SkeletonGroup>
+                    )}
+                    {!qrPending && !qrHasError && qrImage && (
+                      <img
+                        key={qrImage}
+                        src={qrImage}
                         alt="Kode QRIS toko"
-                        className="mx-auto aspect-square max-w-[min(16rem,34dvh)] rounded-lg border bg-background"
-                        imageClassName="size-full object-contain p-2"
-                        onLoad={() => setLoadedQr(method.image ?? "")}
-                        onError={() => setFailedQr(method.image ?? "")}
+                        className={cn("h-auto w-full", qrImagePending && "hidden")}
+                        onLoad={() => setLoadedQr(qrImage)}
+                        onError={() => setFailedQr(qrImage)}
                       />
                     )}
-                    {!(method?.image && failedQr !== method.image) && (
-                      <p
-                        role="status"
-                        className="text-center text-muted-foreground"
-                      >
-                        {method?.image
-                          ? "Gambar QRIS gagal dimuat."
-                          : "Gambar QRIS belum tersedia di pengaturan toko."}
+                    {!qrPending && qrHasError && (
+                      <p role="alert" className="text-center text-destructive">
+                        QRIS terbaru gagal dimuat.
+                      </p>
+                    )}
+                    {!qrPending && !qrHasError && !qrImage && (
+                      <p role="status" className="text-center text-muted-foreground">
+                        Gambar QRIS belum tersedia di pengaturan toko.
                       </p>
                     )}
                   </DrawerBody>
@@ -1116,17 +1144,20 @@ function PaymentForm({
                           Batal
                         </Button>
                       </DrawerClose>
-                      <Button
-                        type="button"
-                        disabled={
-                          !method?.image ||
-                          loadedQr !== method.image ||
-                          failedQr === method.image
-                        }
-                        onClick={() => setDrawer("proof")}
-                      >
-                        Selanjutnya
-                      </Button>
+                      {qrHasError && (
+                        <Button type="button" loading={qrPending} onClick={() => void refreshQr()}>
+                          Coba lagi
+                        </Button>
+                      )}
+                      {!qrHasError && (
+                        <Button
+                          type="button"
+                          disabled={qrPending || (!!qrImage && loadedQr !== qrImage)}
+                          onClick={() => setDrawer("proof")}
+                        >
+                          Selanjutnya
+                        </Button>
+                      )}
                     </div>
                   </DrawerFooter>
                 </>

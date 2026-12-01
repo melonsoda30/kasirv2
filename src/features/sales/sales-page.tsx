@@ -1,20 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Tabs } from "@base-ui/react";
 import { cn } from "cn";
-import { CollapsiblePageHeader } from "@/components/collapsible-page-header";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import {
-  Skeleton,
-  SkeletonGroup,
-  SkeletonRows,
-} from "@/components/ui/skeleton";
 import { useProductStore } from "@/features/products/product-store";
 import { useProductCatalog } from "@/features/products/use-product-catalog";
-import { AdminBranchSwitcher } from "@/features/auth/admin-branch-drawer";
 import {
   getAccountBranches,
   getAdminBranch,
@@ -23,49 +12,22 @@ import {
   useAuthStore,
   usesCashierMode,
 } from "@/features/auth/auth-store";
-import { CashSessionControl } from "@/features/cash-session/cash-session-control";
 import { usePaymentMethods } from "@/features/orders/payment-methods";
 import { useUsers, userDisplayName } from "@/features/users/users-api";
-import { SalesFilterDrawer } from "./sales-filter-drawer";
-import { SalesReportDrawer } from "./sales-report-drawer";
-import { defaultSalesFilters, salesFilterChips } from "./sales-filters";
+import { defaultSalesFilters, salesFilterChips, type SalesFilters } from "./sales-filters";
 import {
   fetchTransactions,
   flattenTransactionPages,
   isInvalidTransactionCursor,
   transactionListParams,
 } from "./sales-api";
-import { SalesSummaryCards } from "./sales-summary-cards";
-import { SalesTransactionList } from "./sales-transaction-list";
+import { SalesHeader } from "./sales-header";
+import { SalesLoadError } from "./sales-load-error";
+import { SalesResults } from "./sales-results";
+import { SalesResultsSkeleton } from "./sales-results-skeleton";
+import { SalesTabs } from "./sales-tabs";
+import { SalesToolbar } from "./sales-toolbar";
 import { TransactionPagination } from "./transaction-pagination";
-
-function SalesSummarySkeleton() {
-  return (
-    <div
-      aria-hidden="true"
-      className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-    >
-      <div className="bento-surface flex flex-col justify-between gap-3 p-4 sm:p-5">
-        <div className="flex min-h-9 items-center justify-between gap-2">
-          <Skeleton className="h-4 w-24 max-w-[40%]" />
-          <Skeleton className="h-4 w-36 max-w-[55%]" />
-        </div>
-        <Skeleton className="h-8 w-2/3" />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        {[0, 1].map((index) => (
-          <div
-            key={index}
-            className="bento-surface flex flex-col justify-between gap-3 p-4 sm:p-5"
-          >
-            <Skeleton className="h-5 w-3/4" />
-            <Skeleton className="h-8 w-1/2" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function SalesPage({
   userScope,
@@ -93,6 +55,7 @@ export function SalesPage({
   const paymentOptions = (paymentMethods.data?.payments ?? []).map(
     ({ code, title }) => ({ value: code, label: title }),
   );
+  const userScoped = !!userScope;
   const title = isCashierTransactions ? "Transaksi" : "Penjualan";
   const searchLabel = `Cari ${title.toLowerCase()}`;
   const [search, setSearch] = useState("");
@@ -225,118 +188,62 @@ export function SalesPage({
       }
     />
   );
-  const toolbar = (
-    <>
-      <div className="page-gutter flex h-12 gap-2">
-        <Input
-          type="search"
-          aria-label={searchLabel}
-          placeholder={`${searchLabel}...`}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <SalesFilterDrawer
-          filters={filters}
-          stores={availableStores}
-          hideCashier={!!userScope}
-          hideStore={hideStore}
-          hideStatus={!!userScope}
-          cashiers={cashiers}
-          cashiersLoading={users.isLoading && !cashiers.length}
-          paymentOptions={paymentOptions}
-          paymentMethods={paymentMethods}
-          onSave={setFilters}
-        />
-      </div>
-      {hasChips && (
-        <div
-          role="group"
-          aria-label="Filter penjualan aktif"
-          className="page-gutter mt-3 flex h-11 items-start gap-2 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
-        >
-          {chips.map(({ key, label }) => (
-            <Button
-              key={key}
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="rounded-full"
-              aria-label={`Hapus filter ${label}`}
-              onClick={() =>
-                setFilters((current) => ({
-                  ...current,
-                  [key]: key === "dateRange" ? undefined : "all",
-                }))
-              }
-            >
-              {label}
-              <X aria-hidden="true" />
-            </Button>
-          ))}
-        </div>
-      )}
-    </>
-  );
+
+  function removeFilter(key: keyof SalesFilters) {
+    setFilters((current) => ({
+      ...current,
+      [key]: key === "dateRange" ? undefined : "all",
+    }));
+  }
+
+  function resetSearch() {
+    setSearch("");
+    setFilters({ ...defaultSalesFilters });
+  }
+
   return (
     <>
-      {userScope && (
-        <CollapsiblePageHeader title="Detail pengguna" backTo="/users">
-          {toolbar}
-        </CollapsiblePageHeader>
-      )}
-      {!userScope && (
-        <header className="sales-toolbar sticky top-0 z-20 w-full border-b bg-background pt-[env(safe-area-inset-top)] pb-3">
-          <div className="page-gutter flex h-12 items-center gap-2">
-            <h1 className="min-w-0 flex-1 text-lg font-semibold">{title}</h1>
-            {adminBranchId && (
-              <div className="min-w-0 max-w-[45%]">
-                <AdminBranchSwitcher />
-              </div>
-            )}
-            {isCashierTransactions && !isAdmin && (
-              <CashSessionControl presentation="popover" />
-            )}
-          </div>
-          {toolbar}
-        </header>
-      )}
+      <SalesHeader
+        title={title}
+        userScoped={userScoped}
+        showBranchSwitcher={!!adminBranchId}
+        showCashSession={isCashierTransactions && !isAdmin}
+      >
+        <SalesToolbar
+          searchLabel={searchLabel}
+          search={search}
+          onSearchChange={setSearch}
+          filterDrawer={{
+            filters,
+            stores: availableStores,
+            hideCashier: userScoped,
+            hideStore,
+            hideStatus: userScoped,
+            cashiers,
+            cashiersLoading: users.isLoading && !cashiers.length,
+            paymentOptions,
+            paymentMethods,
+            onSave: setFilters,
+          }}
+          chips={chips}
+          onRemoveFilter={removeFilter}
+        />
+      </SalesHeader>
       <main
         id="main-content"
         className={cn(
           "page-gutter min-w-0 flex-1 pb-6",
-          userScope &&
+          userScoped &&
             hasChips &&
             "pt-[calc(177px+env(safe-area-inset-top)+1rem)]",
-          userScope &&
+          userScoped &&
             !hasChips &&
             "pt-[calc(121px+env(safe-area-inset-top)+1rem)]",
-          !userScope && "pt-4",
+          !userScoped && "pt-4",
         )}
       >
         {userCard}
-        <Tabs.Root
-          defaultValue="transactions"
-          className={cn(userScope && "mt-5")}
-        >
-          {userScope && (
-            <Tabs.List
-              aria-label="Informasi pengguna"
-              className="mb-4 flex border-b"
-            >
-              <Tabs.Tab
-                value="transactions"
-                className="flex-1 border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground outline-none data-active:border-ring data-active:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Transaksi
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="summary"
-                className="flex-1 border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground outline-none data-active:border-ring data-active:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Summary
-              </Tabs.Tab>
-            </Tabs.List>
-          )}
+        <SalesTabs userScoped={userScoped}>
           {missingBranch && (
             <p
               role="status"
@@ -346,105 +253,29 @@ export function SalesPage({
             </p>
           )}
           {!missingBranch && transactions.isPending && (
-            <SkeletonGroup label="Memuat penjualan" className="space-y-4">
-              {userScope ? (
-                <>
-                  <Tabs.Panel value="summary">
-                    <SalesSummarySkeleton />
-                  </Tabs.Panel>
-                  <Tabs.Panel value="transactions">
-                    <SkeletonRows rows={4} />
-                  </Tabs.Panel>
-                </>
-              ) : (
-                <>
-                  <SalesSummarySkeleton />
-                  <SkeletonRows rows={4} />
-                </>
-              )}
-            </SkeletonGroup>
+            <SalesResultsSkeleton userScoped={userScoped} />
           )}
           {!missingBranch && transactions.isLoadingError && (
-            <div role="alert" className="space-y-3 py-16 text-center">
-              <p className="text-sm">
-                Gagal memuat penjualan. Silakan coba lagi.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                loading={transactions.isFetching}
-                onClick={() => void transactions.refetch()}
-              >
-                Coba lagi
-              </Button>
-            </div>
+            <SalesLoadError
+              loading={transactions.isFetching}
+              onRetry={() => void transactions.refetch()}
+            />
           )}
-          {showTransactions && userScope && (
-            <>
-              <Tabs.Panel value="summary" className="flow-panel">
-                <SalesSummaryCards sales={visibleSales} summary={summary} />
-              </Tabs.Panel>
-              <Tabs.Panel value="transactions" className="flow-panel">
-                <SalesTransactionList
-                  key={adminBranchId}
-                  sales={visibleSales}
-                  catalogProducts={products}
-                  paymentMethods={paymentMethods.data?.payments}
-                />
-                {pagination}
-                {emptyTransactions && (
-                  <p className="py-12 text-center text-sm text-muted-foreground">
-                    Tidak ada transaksi untuk pengguna dan filter ini.
-                  </p>
-                )}
-              </Tabs.Panel>
-            </>
+          {showTransactions && (
+            <SalesResults
+              userScoped={userScoped}
+              adminBranchId={adminBranchId}
+              sales={visibleSales}
+              summary={summary}
+              products={products}
+              paymentMethods={paymentMethods.data?.payments}
+              pagination={pagination}
+              empty={emptyTransactions}
+              hasQuery={hasQuery}
+              onReset={resetSearch}
+            />
           )}
-          {showTransactions && !userScope && (
-            <>
-              <SalesSummaryCards
-                sales={visibleSales}
-                summary={summary}
-                hideCancelled
-              />
-              <SalesTransactionList
-                key={adminBranchId}
-                sales={visibleSales}
-                catalogProducts={products}
-                paymentMethods={paymentMethods.data?.payments}
-                headerAction={<SalesReportDrawer />}
-              />
-              {pagination}
-              {emptyTransactions && (
-                <div className="py-16 text-center">
-                  <h2 className="text-sm font-medium">
-                    {hasQuery
-                      ? "Penjualan tidak ditemukan"
-                      : "Belum ada penjualan"}
-                  </h2>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {hasQuery
-                      ? "Coba pencarian atau filter lain."
-                      : "Transaksi penjualan akan tampil di sini."}
-                  </p>
-                  {hasQuery && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="mt-4"
-                      onClick={() => {
-                        setSearch("");
-                        setFilters({ ...defaultSalesFilters });
-                      }}
-                    >
-                      Reset pencarian
-                    </Button>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </Tabs.Root>
+        </SalesTabs>
       </main>
     </>
   );

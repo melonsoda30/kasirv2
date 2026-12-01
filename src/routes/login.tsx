@@ -11,6 +11,7 @@ import {
   useAuthStore,
 } from "@/features/auth/auth-store";
 import { login, loginError } from "@/features/auth/login";
+import { LoginBrand } from "@/features/auth/login-brand";
 import { refreshAuthSession } from "@/lib/api";
 
 export const Route = createFileRoute("/login")({
@@ -36,7 +37,6 @@ function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [logoUnavailable, setLogoUnavailable] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,19 +60,8 @@ function LoginPage() {
       className="page-gutter grid min-h-dvh place-items-center bg-background pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-foreground"
     >
       <div className="w-full max-w-sm">
-        <div className="mb-[clamp(2.25rem,9dvh,4.5rem)] h-12 w-32 overflow-hidden">
-          {logoUnavailable ? (
-            <p className="text-4xl leading-12 font-bold tracking-tight text-link">
-              YPOS
-            </p>
-          ) : (
-            <img
-              src="https://resto.youzanltd.com/logo.svg"
-              alt="YPOS"
-              className="size-full origin-left scale-[2.5] object-contain object-left"
-              onError={() => setLogoUnavailable(true)}
-            />
-          )}
+        <div className="mb-[clamp(2.25rem,9dvh,4.5rem)]">
+          <LoginBrand />
         </div>
         <header className="mb-5 space-y-2">
           <h1 className="text-[2rem] leading-tight font-bold tracking-tight text-link">

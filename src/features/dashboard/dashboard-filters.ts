@@ -2,6 +2,7 @@ import { addYears, format, parseISO } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { z } from "zod";
 import type { Account } from "@/features/auth/auth-store";
+import { formatDateRange } from "@/lib/date";
 import type { DashboardPeriodFilter, DashboardReportAction } from "./dashboard-api";
 
 const savedFilter = z.discriminatedUnion("period", [
@@ -22,6 +23,10 @@ export function dashboardPeriodFilter(period: DashboardPeriodFilter["period"], r
   if (period !== "range") return { period };
   if (!range?.from || !range.to || range.to < range.from || range.to > addYears(range.from, 10)) return null;
   return { period, startDate: format(range.from, "yyyy-MM-dd"), endDate: format(range.to, "yyyy-MM-dd") };
+}
+
+export function formatDashboardDateRange(start: string, end: string) {
+  return formatDateRange({ from: parseISO(start), to: parseISO(end) });
 }
 
 function filterStorageKey(account: Account, action: DashboardReportAction) {

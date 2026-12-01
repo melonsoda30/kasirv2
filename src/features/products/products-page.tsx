@@ -1,27 +1,22 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ListOrdered, ListTree, Plus, Search, Settings, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CatalogSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { getAccountBranches, getAdminBranch, useAuthStore } from "@/features/auth/auth-store";
 import { AdminBranchSwitcher } from "@/features/auth/admin-branch-drawer";
-import { OrderProductReorderDrawer } from "@/features/orders/order-product-reorder-drawer";
 import { useProductCatalog } from './use-product-catalog';
 import { useProductStore } from "./product-store";
 import { ProductCard } from "./product-card";
-import { ProductFilterDrawer } from "./product-filter-drawer";
-import { ProductSortDrawer } from "./product-sort-drawer";
-import { defaultProductSort, productSortOptions, type ProductSort } from "./product-sort";
-import { CategorySettingsDrawer } from "./category-settings-drawer";
-import { useCanManageCategories, useProductCategories } from "./use-product-categories";
+import { ProductSettings } from "./product-settings";
+import { ProductSortFilters } from "./product-sort-filters";
+import { defaultProductSort, type ProductSort } from "./product-sort";
+import { useProductCategories } from "./use-product-categories";
 import {
   defaultProductFilters,
   matchesProductFilters,
 } from "./product-filters";
-
-type ProductSettings = "categories" | "order";
 
 export function ProductsPage() {
   const branchId = useAuthStore((state) => getAdminBranch(state.session)?.id);
@@ -32,7 +27,6 @@ export function ProductsPage() {
   const items = defaultCatalog.data ?? [];
   const updateProduct = useProductStore((state) => state.updateProduct);
   const categories = useProductCategories();
-  const canManageCategories = useCanManageCategories();
   const availableCategories = new Map(categories.data?.map((item) => [
     item.category_slug, item.category_name,
   ]));
@@ -51,28 +45,8 @@ export function ProductsPage() {
   const sort = selectedSort?.scope === sortScope ? selectedSort.value : defaultProductSort;
   const sortedCatalog = useProductCatalog(branchId, sort !== defaultProductSort, sort);
   const catalog = sort === defaultProductSort ? defaultCatalog : sortedCatalog;
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsPanel, setSettingsPanel] = useState<ProductSettings | null>(null);
-  const settingsButton = useRef<HTMLButtonElement>(null);
   const availableStores = getAccountBranches(store);
   const branchNames = new Map(availableStores.map(({ id, name }) => [id, name]));
-  const statusLabel = filters.status === "active" ? "Aktif" : "Nonaktif";
-  const filterChips = [
-    ...(!branchId && filters.store !== "all"
-      ? [{
-          key: "store" as const,
-          label: branchNames.get(filters.store) ?? filters.store,
-        }]
-      : []),
-    ...(filters.status !== "all"
-      ? [
-          {
-            key: "status" as const,
-            label: statusLabel,
-          },
-        ]
-      : []),
-  ];
   const products = (catalog.data ?? []).filter(
     (product) =>
       matchesProductFilters(product, { ...filters, store: branchId ?? filters.store }) &&
@@ -84,16 +58,6 @@ export function ProductsPage() {
 
   function setSort(value: ProductSort) {
     setSelectedSort({ scope: sortScope, value });
-  }
-
-  function openSettings(panel: ProductSettings) {
-    setSettingsOpen(false);
-    setSettingsPanel(panel);
-  }
-
-  function restoreSettingsFocus(event: Event) {
-    event.preventDefault();
-    settingsButton.current?.focus();
   }
 
   return (
@@ -113,44 +77,28 @@ export function ProductsPage() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                ref={settingsButton}
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-12 shrink-0"
-                aria-label="Pengaturan produk"
-              >
-                <Settings aria-hidden="true" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              aria-label="Pengaturan produk"
-              className="w-56 gap-1 p-1"
-              onCloseAutoFocus={(event) => {
-                if (settingsPanel) event.preventDefault();
-              }}
-            >
-              {canManageCategories && (
-                <Button type="button" variant="ghost" className="justify-start" onClick={() => openSettings("categories")}>
-                  <ListTree aria-hidden="true" /> Pengaturan kategori
-                </Button>
-              )}
-              <Button type="button" variant="ghost" className="justify-start" onClick={() => openSettings("order")}>
-                <ListOrdered aria-hidden="true" /> Pengaturan urutan
-              </Button>
-            </PopoverContent>
-          </Popover>
+          <ProductSettings
+            categories={categories}
+            branchId={branchId}
+            branchNames={branchNames}
+            sortScope={sortScope}
+            onOrderSave={() => setSort(defaultProductSort)}
+          />
           <Button asChild size="icon" className="size-12">
             <Link to="/produk/tambah" aria-label="Tambah produk">
               <Plus size={18} aria-hidden="true" />
             </Link>
           </Button>
         </div>
-        <div className="page-gutter flex h-14 items-center gap-2">
+        <ProductSortFilters
+          filters={filters}
+          stores={availableStores}
+          branchNames={branchNames}
+          hideStore={!!branchId}
+          sort={sort}
+          onFiltersChange={setFilters}
+          onSortChange={setSort}
+        >
           <div role="group" aria-label="Kategori produk" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
             <Button
               type="button"
@@ -176,38 +124,7 @@ export function ProductsPage() {
               </Button>
             ))}
           </div>
-          <ProductFilterDrawer
-            filters={filters}
-            stores={availableStores}
-            hideStore={!!branchId}
-            onSave={setFilters}
-          />
-          <ProductSortDrawer options={productSortOptions} sort={sort} defaultSort={defaultProductSort} onSave={setSort} />
-        </div>
-        {filterChips.length > 0 && (
-          <div
-            role="group"
-            aria-label="Filter aktif"
-            className="page-gutter flex h-11 items-start gap-2 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
-          >
-            {filterChips.map(({ key, label }) => (
-              <Button
-                key={key}
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="rounded-full"
-                aria-label={`Hapus filter ${key === "store" ? "store" : "status"} ${label}`}
-                onClick={() =>
-                  setFilters((current) => ({ ...current, [key]: "all" }))
-                }
-              >
-                {label}
-                <X aria-hidden="true" />
-              </Button>
-            ))}
-          </div>
-        )}
+        </ProductSortFilters>
       </header>
       <main
         id="main-content"
@@ -260,23 +177,6 @@ export function ProductsPage() {
           </div>
         )}
       </main>
-      {canManageCategories && (
-        <CategorySettingsDrawer
-          categories={categories}
-          open={settingsPanel === "categories"}
-          onOpenChange={(open) => setSettingsPanel(open ? "categories" : null)}
-          onCloseAutoFocus={restoreSettingsFocus}
-        />
-      )}
-      <OrderProductReorderDrawer
-        key={sortScope}
-        branchId={branchId}
-        branchNames={branchNames}
-        open={settingsPanel === "order"}
-        onOpenChange={(open) => setSettingsPanel(open ? "order" : null)}
-        onCloseAutoFocus={restoreSettingsFocus}
-        onSave={() => setSort(defaultProductSort)}
-      />
     </>
   );
 }

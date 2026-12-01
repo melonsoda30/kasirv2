@@ -1378,9 +1378,9 @@ test('store API unwraps active stores with their branches and days', async () =>
   useAuthStore.getState().clearSession()
 })
 
-test('admin branch changes send the required fields and preserve the server rejection for branches in use', async () => {
+test('admin branch changes submit addresses and preserve the server rejection for branches in use', async () => {
   const { saveBranch } = await import('../src/features/stores/stores-api.ts')
-  const branch = { id: 'BC-001', name: 'Kemang' }
+  const branch = { id: 'BC-001', name: 'Kemang', address: 'Jl. Kemang Raya 1' }
   const created = { store_id: 'EVT-001', branch, branches: [branch] }
   const calls = []
   useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
@@ -1396,12 +1396,14 @@ test('admin branch changes send the required fields and preserve the server reje
       return { config, status, headers: {}, data }
     }
 
-    assert.deepEqual(await saveBranch('EVT-001', { action: 'add_branch', name: 'Kemang' }), created)
-    await saveBranch('EVT-001', { action: 'edit_branch', name: 'Kemang Baru', branchId: 'BC-001' })
+    assert.deepEqual(await saveBranch('EVT-001', { action: 'add_branch', name: 'Kemang', address: branch.address }), created)
+    await saveBranch('EVT-001', { action: 'edit_branch', name: 'Kemang Baru', address: 'Jl. Kemang Raya 2', branchId: 'BC-001' })
+    await saveBranch('EVT-001', { action: 'edit_branch', name: 'Kemang Baru', address: '', branchId: 'BC-001' })
     await saveBranch('EVT-001', { action: 'delete_branch', branchId: 'BC-001' })
     assert.deepEqual(calls, [
-      { action: 'add_branch', store_id: 'EVT-001', name: 'Kemang' },
-      { action: 'edit_branch', store_id: 'EVT-001', branch_id: 'BC-001', name: 'Kemang Baru' },
+      { action: 'add_branch', store_id: 'EVT-001', name: 'Kemang', alamat: 'Jl. Kemang Raya 1' },
+      { action: 'edit_branch', store_id: 'EVT-001', branch_id: 'BC-001', name: 'Kemang Baru', alamat: 'Jl. Kemang Raya 2' },
+      { action: 'edit_branch', store_id: 'EVT-001', branch_id: 'BC-001', name: 'Kemang Baru', alamat: '' },
       { action: 'delete_branch', store_id: 'EVT-001', branch_id: 'BC-001' },
     ])
 
@@ -1416,6 +1418,34 @@ test('admin branch changes send the required fields and preserve the server reje
   } finally {
     useAuthStore.getState().clearSession()
   }
+})
+
+test('editing a store submits only the requested fields and allows an empty address', async () => {
+  const { editStore } = await import('../src/features/stores/stores-api.ts')
+  const calls = []
+  api.defaults.adapter = async (config) => {
+    assert.equal(config.url, '/admin/store.php')
+    assert.equal(config.method, 'post')
+    calls.push(Object.fromEntries(config.data))
+    return { config, status: 200, headers: {}, data: { status: 'success' } }
+  }
+
+  await editStore('EVT-001', { name: 'Toko Kemang' })
+  await editStore('', { address: '' })
+  await editStore('EVT-001', { name: 'Toko Baru', address: 'Jl. Kemang Raya' })
+  await assert.rejects(editStore('EVT-001', { name: '   ' }), /Nama toko wajib diisi/)
+  await assert.rejects(editStore('EVT-001', { name: 'a'.repeat(201) }), /maksimal 200 karakter/)
+  await assert.rejects(editStore('EVT-001', {}), /Ubah nama atau alamat toko/)
+  assert.deepEqual(calls, [
+    { action: 'edit_store', store_id: 'EVT-001', name: 'Toko Kemang' },
+    { action: 'edit_store', address: '' },
+    { action: 'edit_store', store_id: 'EVT-001', name: 'Toko Baru', address: 'Jl. Kemang Raya' },
+  ])
+
+  api.defaults.adapter = async (config) => ({
+    config, status: 200, headers: {}, data: { status: 'error', msg: 'Toko tidak ditemukan.' },
+  })
+  await assert.rejects(editStore('EVT-001', { address: '' }), { message: 'Toko tidak ditemukan.' })
 })
 
 test('product prices support nominal and percentage discounts without negative prices', async () => {
@@ -2338,34 +2368,47 @@ test('profile changes upload binary images and preserve the stored session', asy
   useAuthStore.getState().clearSession()
 })
 
-test('opening a restored profile refreshes its account and photo once per page load', async () => {
-  const { refreshStoredProfile } = await import('../src/features/profile/profile-api.ts')
+test('opening a profile refreshes its account and revalidates an unchanged photo URL', async () => {
+  const { refreshProfile } = await import('../src/features/profile/profile-api.ts')
   const now = Date.now()
   const account = { account_id: '2', account_username: 'kasir', account_img: '/old.jpg' }
-  useAuthStore.getState().setSession({ account, token: 'old-access', expiresAt: now + 60_000,
-    sessionId: 'session-profile', refresh: { token: 'old-refresh', expiresAt: now + 120_000 } })
-  assert.equal(refreshStoredProfile(), undefined)
-  useAuthStore.setState({ sessionVersion: 0 })
-  let requests = 0
+  const session = { account, token: 'old-access', expiresAt: now + 60_000,
+    sessionId: 'session-profile', refresh: { token: 'old-refresh', expiresAt: now + 120_000 } }
+  useAuthStore.getState().setSession(session)
+  const requests = []
   api.defaults.adapter = async (config) => {
-    requests++
+    requests.push(config.data.get('refresh_token'))
     assert.equal(config.url, '/login.php')
-    assert.deepEqual(Object.fromEntries(config.data), { action: 'refresh', refresh_token: 'old-refresh' })
+    assert.equal(config.data.get('action'), 'refresh')
     return { config, status: 200, headers: {}, data: { status: 'success', data: {
-      user: { id: '2', username: 'kasir', img: '/baru.jpg' }, store: { id: 'EVT-001' },
+      user: { id: '2', username: 'kasir', fullname: 'Kasir Baru', img: '/old.jpg' }, store: { id: 'EVT-001' },
       access: { token: 'new-access', expires_in: 60, session_id: 'session-profile' },
       refresh: { token: 'new-refresh', expires_in: 120 },
     } } }
   }
   try {
-    await refreshStoredProfile()
-    assert.equal(getAuthSession().account.account_img, '/baru.jpg')
-    assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).account.account_img, '/baru.jpg')
-    assert.equal(refreshStoredProfile(), undefined)
-    assert.equal(requests, 1)
+    await refreshProfile()
+    const storedAccount = JSON.parse(localStorage.getItem('kasirv2.auth')).account
+    assert.equal(storedAccount.account_fullname, 'Kasir Baru')
+    assert.equal(storedAccount.account_img, '/old.jpg')
+    assert.ok(storedAccount.account_img_version >= now)
+    assert.equal(refreshProfile(), undefined)
+    useAuthStore.getState().setSession({ ...session, refresh: { ...session.refresh, token: 'other-refresh' } })
+    await refreshProfile()
+    assert.deepEqual(requests, ['old-refresh', 'other-refresh'])
   } finally {
     useAuthStore.getState().clearSession()
   }
+})
+
+test('image freshness preserves the server image URL parameters', async () => {
+  const { versionImageUrl } = await import('../src/lib/version-image-url.ts')
+  const source = 'https://example.com/image.png?v=14'
+  assert.equal(versionImageUrl(source), source)
+  assert.equal(versionImageUrl(source, 100), `${source}&kasir_v=100`)
+  assert.equal(versionImageUrl(versionImageUrl(source, 100), 200), `${source}&kasir_v=200`)
+  assert.equal(versionImageUrl('/legacy.jpg', 100), '/legacy.jpg')
+  assert.equal(versionImageUrl('', 100), '')
 })
 
 test('own password verification and rotation use the profile endpoint and replace both tokens', async () => {

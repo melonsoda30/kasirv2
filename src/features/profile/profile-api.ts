@@ -9,13 +9,21 @@ type SavedProfile = Partial<ProfileFields> & { img?: string };
 
 // Both roles use the authenticated user's own profile.
 const profileUrl = "/profile/profile";
-let refreshedStoredProfile = false;
+let lastProfileRefresh: { sessionVersion: number; refreshedAt: number } | undefined;
 
-export function refreshStoredProfile() {
-  if (refreshedStoredProfile || useAuthStore.getState().sessionVersion !== 0) return;
+export function refreshProfile() {
+  const { sessionVersion } = useAuthStore.getState();
+  if (lastProfileRefresh?.sessionVersion === sessionVersion &&
+      Date.now() - lastProfileRefresh.refreshedAt < 60_000) return;
   const refresh = refreshAuthSession(true);
-  if (refresh) refreshedStoredProfile = true;
-  return refresh;
+  return refresh?.then(({ token }) => {
+    const current = useAuthStore.getState();
+    if (current.sessionVersion !== sessionVersion || current.session?.token !== token) return;
+    const refreshedAt = Date.now();
+    lastProfileRefresh = { sessionVersion, refreshedAt };
+    const previousVersion = current.session.account.account_img_version ?? 0;
+    current.updateAccount({ account_img_version: Math.max(previousVersion, refreshedAt) });
+  });
 }
 
 async function postProfile<T>(action: string, data: FormData, fallback: string) {
