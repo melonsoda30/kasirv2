@@ -7,9 +7,12 @@ const feeBearerOptions = [
   { value: "customer", label: "Customer" },
 ];
 
-export function PaymentFeeBearerField({ initialValue, disabled }: {
+export function PaymentFeeBearerField({ initialValue, disabled, name = "fee_bearer", onChange, controlClassName }: {
   initialValue?: PaymentFeeBearer | null;
   disabled?: boolean;
+  name?: string;
+  onChange?: () => void;
+  controlClassName?: string;
 }) {
   const id = useId();
   const [value, setValue] = useState<string>(initialValue ?? "customer");
@@ -24,11 +27,15 @@ export function PaymentFeeBearerField({ initialValue, disabled }: {
         aria-labelledby={`${id}-label`}
         options={feeBearerOptions}
         value={value}
-        onChange={setValue}
+        onChange={(next) => {
+          setValue(next);
+          onChange?.();
+        }}
         searchable={false}
         disabled={disabled}
+        className={controlClassName}
       />
-      <input type="hidden" name="fee_bearer" value={value} />
+      <input type="hidden" name={name} value={value} />
     </div>
   );
 }

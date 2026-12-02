@@ -299,14 +299,16 @@ test('return paths accept internal pages and reject external destinations', () =
   }
 })
 
-test('all current pages redirect unauthenticated visitors, while login stays public', async () => {
+test('protected pages redirect unauthenticated visitors, while login and registration stay public', async () => {
   const { Route } = await import('../src/routes/__root.tsx')
   useAuthStore.getState().clearSession()
   for (const pathname of ['/', '/produk', '/produk/tambah', '/produk/1/edit', '/penjualan', '/stok', '/profil', '/profil/ganti-password', '/users', '/users/tambah', '/users/3', '/order', '/cart', '/sesi-kas']) {
     assert.throws(() => Route.options.beforeLoad({ location: { pathname, href: pathname } }),
       (error) => error.options.to === '/login' && error.options.search.redirect === pathname)
   }
-  assert.doesNotThrow(() => Route.options.beforeLoad({ location: { pathname: '/login', href: '/login' } }))
+  for (const pathname of ['/login', '/daftar', '/daftar/']) {
+    assert.doesNotThrow(() => Route.options.beforeLoad({ location: { pathname, href: pathname } }))
+  }
   useAuthStore.getState().setSession({ account: { account_username: 'tester' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 })
   assert.doesNotThrow(() => Route.options.beforeLoad({
     location: { pathname: '/profil', href: '/profil' },

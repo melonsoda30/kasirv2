@@ -316,10 +316,6 @@ export function CashSessionControl({
           <div className="space-y-1">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <p className="min-w-0 break-words font-semibold">
-                <span
-                  aria-hidden="true"
-                  className="mr-1.5 inline-block size-2 rounded-full border border-ready-foreground bg-ready-indicator align-middle"
-                />
                 {active.shift_title
                   ? `Shift ${active.shift_title} aktif`
                   : shiftName}

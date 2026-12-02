@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { FormEvent } from "react";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { Check, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   getAuthSession,
   safeRedirect,
@@ -159,21 +160,12 @@ function LoginPage() {
             </div>
           </div>
           <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50">
-            <span className="relative grid size-6 shrink-0 place-items-center">
-              <input
-                type="checkbox"
-                name="rememberme"
-                checked={remember}
-                disabled={busy}
-                onChange={(event) => setRemember(event.target.checked)}
-                className="peer size-full cursor-inherit appearance-none rounded-md border border-muted-foreground/60 bg-card transition-colors checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring forced-colors:appearance-auto"
-              />
-              <Check
-                aria-hidden="true"
-                strokeWidth={3}
-                className="pointer-events-none absolute size-4 text-primary-foreground opacity-0 peer-checked:opacity-100 forced-colors:hidden"
-              />
-            </span>
+            <Checkbox
+              name="rememberme"
+              checked={remember}
+              disabled={busy}
+              onChange={(event) => setRemember(event.target.checked)}
+            />
             Ingat saya
           </label>
           <Button
@@ -186,6 +178,12 @@ function LoginPage() {
             {busy ? "Sedang masuk…" : "Login"}
           </Button>
         </form>
+        <p className="mt-5 text-center text-sm text-muted-foreground">
+          Belum punya akun?{" "}
+          <Link to="/daftar" className="font-semibold text-link underline underline-offset-4">
+            Daftar
+          </Link>
+        </p>
       </div>
     </main>
   );

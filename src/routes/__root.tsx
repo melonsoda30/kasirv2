@@ -14,6 +14,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { MobileLayout } from "../components/mobile-layout";
 import { Button } from "../components/ui/button";
 
+const authRoutes = new Set(['/login', '/daftar'])
 const profileRoutes = new Set(['/profil', '/profil_/edit', '/profil_/ganti-password'])
 const cashierRoutes = new Set([
   ...profileRoutes,
@@ -29,7 +30,7 @@ const cashierRoutes = new Set([
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
     beforeLoad: ({ location, matches }) => {
-      if (location.pathname === '/login') return
+      if (authRoutes.has(location.pathname.replace(/\/+$/, ''))) return
 
       const check = () => {
         const session = getAuthSession()
@@ -73,7 +74,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 );
 
 function RootLayout() {
-  const pathname = useLocation({ select: (location) => location.pathname })
+  const isAuthPage = useLocation({ select: (location) => authRoutes.has(location.pathname.replace(/\/+$/, '')) })
   const isPayment = useRouterState({
     select: (state) => state.matches.some((match) => match.routeId === '/payment/$orderId'),
   })
@@ -85,7 +86,7 @@ function RootLayout() {
     window.addEventListener('focus', check)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', check) }
   }, [session])
-  if (pathname === '/login') return <Outlet />
+  if (isAuthPage) return <Outlet />
   if (session && isAdminMode(session) && !getAdminBranch(session)) {
     return <MobileLayout showBottomNav={false}><AdminBranchSelection key={session.account.account_id} account={session.account} /></MobileLayout>
   }

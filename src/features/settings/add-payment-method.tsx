@@ -6,21 +6,10 @@ import { SelectCombobox } from "@/components/select-combobox";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { PaymentFeeBearerField } from "./payment-fee-bearer-field";
+import { PaymentFeeFields } from "./payment-fee-fields";
+import { feeTypes, paymentTypes } from "./payment-types";
 import type { SaveStoreSettings } from "./store-settings-page";
 import { isPaymentFeeBearer, type StoreSettings } from "./store-settings-query";
-
-const paymentTypes = [
-  { value: "cash", label: "Tunai" },
-  { value: "qris", label: "QRIS" },
-  { value: "edc", label: "Kartu / EDC" },
-  { value: "transfer", label: "Transfer" },
-];
-
-const feeTypes = [
-  { value: "percent", label: "Percent (%)" },
-  { value: "fixed", label: "Fixed (Rp)" },
-];
 
 export function AddPaymentMethod({ payment, update }: {
   payment: StoreSettings["payment"];
@@ -140,19 +129,7 @@ export function AddPaymentMethod({ payment, update }: {
                   placeholder="Pilih jenis metode" searchable={false} disabled={pending} />
               </div>
               {hasFee && (
-                <>
-                  <div className="grid gap-2 text-sm">
-                    <label htmlFor={`${id}-fee-type`}>Jenis biaya</label>
-                    <SelectCombobox id={`${id}-fee-type`} options={feeTypes} value={feeType} onChange={setFeeType}
-                      searchable={false} disabled={pending} />
-                  </div>
-                  <label className="grid gap-2 text-sm">
-                    Nilai biaya
-                    <Input name="fee" type="number" min={0} step="any" value={fee}
-                      onChange={(event) => setFee(event.target.value)} required />
-                  </label>
-                  <PaymentFeeBearerField disabled={pending} />
-                </>
+                <PaymentFeeFields feeType={feeType} fee={fee} changeFeeType={setFeeType} changeFee={setFee} disabled={pending} />
               )}
               {type === "qris" && (
                 <ImageInput id={`${id}-qris`} label="Gambar QRIS" value={image}

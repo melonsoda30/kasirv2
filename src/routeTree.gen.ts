@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as DaftarRouteImport } from './routes/daftar'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OrderRouteImport } from './routes/order'
 import { Route as PenjualanRouteImport } from './routes/penjualan'
@@ -40,6 +41,11 @@ const IndexRoute = IndexRouteImport.update({
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DaftarRoute = DaftarRouteImport.update({
+  id: '/daftar',
+  path: '/daftar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -146,6 +152,7 @@ const ProdukProductIdEditRoute = ProdukProductIdEditRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
+  '/daftar': typeof DaftarRoute
   '/login': typeof LoginRoute
   '/order': typeof OrderRoute
   '/penjualan': typeof PenjualanRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
+  '/daftar': typeof DaftarRoute
   '/login': typeof LoginRoute
   '/order': typeof OrderRoute
   '/penjualan': typeof PenjualanRoute
@@ -195,6 +203,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
+  '/daftar': typeof DaftarRoute
   '/login': typeof LoginRoute
   '/order': typeof OrderRoute
   '/penjualan': typeof PenjualanRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/cart'
+    | '/daftar'
     | '/login'
     | '/order'
     | '/penjualan'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cart'
+    | '/daftar'
     | '/login'
     | '/order'
     | '/penjualan'
@@ -269,6 +280,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/cart'
+    | '/daftar'
     | '/login'
     | '/order'
     | '/penjualan'
@@ -294,6 +306,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CartRoute: typeof CartRoute
+  DaftarRoute: typeof DaftarRoute
   LoginRoute: typeof LoginRoute
   OrderRoute: typeof OrderRoute
   PenjualanRoute: typeof PenjualanRoute
@@ -330,6 +343,13 @@ declare module '@tanstack/react-router' {
       path: '/cart'
       fullPath: '/cart'
       preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/daftar': {
+      id: '/daftar'
+      path: '/daftar'
+      fullPath: '/daftar'
+      preLoaderRoute: typeof DaftarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -478,6 +498,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CartRoute: CartRoute,
+  DaftarRoute: DaftarRoute,
   LoginRoute: LoginRoute,
   OrderRoute: OrderRoute,
   PenjualanRoute: PenjualanRoute,
