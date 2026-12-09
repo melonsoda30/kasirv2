@@ -1,6 +1,7 @@
 ﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
+import { parseISO } from "date-fns";
 import { toast } from "sonner";
 import { PageLayout } from "../components/page-layout";
 import {
@@ -43,11 +44,14 @@ import {
 import {
   getCashierBranch,
   getCashierBranches,
+  hasReachedTrialLimit,
   isAdminAccount,
   isAdminMode,
   isCashierEventLevel,
+  isTrialAccount,
   useAuthStore,
   usesCashierMode,
+  type Account,
 } from "@/features/auth/auth-store";
 import { useCashSession } from "@/features/cash-session/cash-session-query";
 import { demoResetEnabled } from "@/features/profile/demo-reset-api";
@@ -56,6 +60,7 @@ import { refreshProfile } from "@/features/profile/profile-api";
 import { profileImageUrl } from "@/features/profile/profile-image";
 import { clearStoreCache } from "@/features/settings/store-settings-query";
 import { logoutSession } from "@/lib/api";
+import { formatDate } from "@/lib/date";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 export const Route = createFileRoute("/profil")({
@@ -65,6 +70,7 @@ export const Route = createFileRoute("/profil")({
 const accountMenus = [
   { label: "Ganti Password", icon: LockKeyhole, to: "/profil/ganti-password" },
   { label: "Pengguna", icon: Users, to: "/users" },
+  { label: "Langganan", icon: CreditCard, to: "/langganan" },
 ] as const;
 
 const menuRowClass =
@@ -111,9 +117,31 @@ function ProfileAction({
   );
 }
 
+function licenseLabel(account?: Account) {
+  const license = account?.license;
+  if (!license) return;
+
+  const { days_left: daysLeft, expires_at: expiresAt, has_license: hasLicense, is_active: isActive } = license;
+  if (isTrialAccount(account)) {
+    if (hasReachedTrialLimit(account) || isActive === false || (daysLeft !== undefined && daysLeft < 0)) {
+      return "Masa uji sudah selesai";
+    }
+    if (expiresAt) {
+      const expiryDate = parseISO(expiresAt);
+      if (Number.isFinite(expiryDate.getTime())) return `Masa uji hingga ${formatDate(expiryDate)}`;
+    }
+    return;
+  }
+
+  if (hasLicense && isActive && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 7) {
+    return daysLeft === 0 ? "Langganan berakhir hari ini" : `Langganan tersisa ${daysLeft} hari`;
+  }
+}
+
 function ProfilePage() {
   const session = useAuthStore((state) => state.session);
   const account = session?.account;
+  const licenseText = licenseLabel(account);
   const isCashier = isCashierEventLevel(account?.event_level);
   const isAdmin = isAdminAccount(account);
   const adminMode = isAdminMode(session);
@@ -134,7 +162,7 @@ function ProfilePage() {
   const usesShift = cashSession.data?.use_session === true;
   const shiftActive = cashSession.data?.session?.status === "open";
   const visibleAccountMenus = accountMenus.filter(
-    ({ to }) => !isCashier || to !== "/users",
+    ({ to }) => (to !== "/users" || !isCashier) && (to !== "/langganan" || isAdmin),
   );
   const navigate = useNavigate();
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -216,9 +244,9 @@ function ProfilePage() {
               <p className="mt-1 break-all text-sm text-muted-foreground">
                 {account?.account_email || "-"}
               </p>
-              {session?.remainingDays !== undefined && (
+              {licenseText && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Sesi berlaku {session.remainingDays} hari
+                  {licenseText}
                 </p>
               )}
             </div>

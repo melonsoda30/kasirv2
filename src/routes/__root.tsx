@@ -6,15 +6,18 @@ import {
   useLocation,
   useRouterState,
 } from "@tanstack/react-router";
-import { useEffect } from 'react';
-import { getAdminBranch, getAuthSession, isAdminAccount, isAdminMode, isCashierEventLevel, useAuthStore } from '@/features/auth/auth-store';
+import { useEffect, useState } from 'react';
+import { getAdminBranch, getAuthSession, isAdminAccount, isAdminMode, isCashierEventLevel, isTrialAccount, useAuthStore } from '@/features/auth/auth-store';
 import { AdminBranchSelection } from '@/features/auth/admin-branch-drawer';
+import { TrialDialog } from '@/features/auth/trial-dialog';
+import { SubscriptionReminder } from '@/features/auth/subscription-reminder';
 import { refreshAuthSession } from '@/lib/api';
 import type { QueryClient } from "@tanstack/react-query";
 import { MobileLayout } from "../components/mobile-layout";
 import { Button } from "../components/ui/button";
 
 const authRoutes = new Set(['/login', '/daftar'])
+const renewalDismissalKey = 'kasirv2.dismissed-renewals'
 const profileRoutes = new Set(['/profil', '/profil_/edit', '/profil_/ganti-password'])
 const cashierRoutes = new Set([
   ...profileRoutes,
@@ -75,10 +78,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootLayout() {
   const isAuthPage = useLocation({ select: (location) => authRoutes.has(location.pathname.replace(/\/+$/, '')) })
+  const isSubscription = useLocation({ select: (location) => location.pathname.replace(/\/+$/, '') === '/langganan' })
   const isPayment = useRouterState({
     select: (state) => state.matches.some((match) => match.routeId === '/payment/$orderId'),
   })
   const session = useAuthStore((state) => state.session)
+  const showTrialLimit = useAuthStore((state) => state.showTrialLimitAfterLogin)
+  const dismissTrialLimit = useAuthStore((state) => state.dismissTrialLimitAfterLogin)
+  const [dismissedRenewals, setDismissedRenewals] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(renewalDismissalKey) ?? '[]')
+      return Array.isArray(saved) ? saved.filter((key): key is string => typeof key === 'string') : []
+    } catch {
+      return []
+    }
+  })
   useEffect(() => {
     if (!session) return
     const check = () => { void refreshAuthSession()?.catch(() => undefined) }
@@ -87,8 +101,27 @@ function RootLayout() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', check) }
   }, [session])
   if (isAuthPage) return <Outlet />
-  if (session && isAdminMode(session) && !getAdminBranch(session)) {
-    return <MobileLayout showBottomNav={false}><AdminBranchSelection key={session.account.account_id} account={session.account} /></MobileLayout>
+  if (!session) return null
+  const needsBranch = !isSubscription && isAdminMode(session) && !getAdminBranch(session)
+  const license = session.account.license
+  const daysLeft = license?.days_left
+  const renewalKey = JSON.stringify([session.account.event_id, license?.expires_at])
+  const showRenewal = license?.has_license && license.is_active && !isTrialAccount(session.account) &&
+    daysLeft !== undefined && daysLeft >= 0 && daysLeft < 7 && !dismissedRenewals.includes(renewalKey)
+
+  function dismissRenewal() {
+    const dismissed = [...dismissedRenewals, renewalKey]
+    setDismissedRenewals(dismissed)
+    try { localStorage.setItem(renewalDismissalKey, JSON.stringify(dismissed)) } catch { /* Keep the dismissal in memory. */ }
   }
-  return session ? <MobileLayout showBottomNav={!isPayment}><Outlet /></MobileLayout> : null
+  return (
+    <MobileLayout
+      showBottomNav={!isPayment && !needsBranch}
+      banner={showRenewal && <SubscriptionReminder daysLeft={daysLeft} canRenew={isAdminAccount(session.account)} onDismiss={dismissRenewal} />}
+    >
+      {needsBranch && !showTrialLimit && <AdminBranchSelection key={session.account.account_id} account={session.account} />}
+      {!needsBranch && <Outlet />}
+      <TrialDialog open={showTrialLimit} onClose={dismissTrialLimit} reason="limit" />
+    </MobileLayout>
+  )
 }

@@ -42,11 +42,13 @@ import {
 import {
   getAccountBranches,
   getCashierBranch,
+  hasReachedTrialLimit,
   isAdminAccount,
   useAuthStore,
   usesCashierMode,
   type Account,
 } from "@/features/auth/auth-store";
+import { TrialDialog } from "@/features/auth/trial-dialog";
 import { formatCurrency, formatNominal } from "@/lib/currency";
 import { versionImageUrl } from "@/lib/version-image-url";
 import {
@@ -77,6 +79,7 @@ import {
   pendingPaymentDetails,
   paymentTotals,
   savePayment,
+  TransactionTrialLimitError,
   type AdditionalFee,
   type Discount,
   type PaymentReceipt,
@@ -438,6 +441,8 @@ function PaymentForm({
   const [refreshingQr, setRefreshingQr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [trialDialogOpen, setTrialDialogOpen] = useState(false);
+  const [trialError, setTrialError] = useState<TransactionTrialLimitError>();
   const saving = useRef(false);
   const summaryRef = useRef<HTMLElement>(null);
   const summarySpaceRef = useRef<HTMLDivElement>(null);
@@ -522,6 +527,7 @@ function PaymentForm({
   if (selectedDiscount) drawerTitle = "Edit diskon";
   const change = paid === null ? 0 : Math.max(0, paid - totals.total);
   const canPayCash = paid !== null && paid >= totals.total;
+  const trialLimitReached = hasReachedTrialLimit(account);
   const checkingShift = requiresShift && cashSession.isPending;
   const shiftAllowsPayment =
     !requiresShift ||
@@ -533,7 +539,7 @@ function PaymentForm({
     checkingPaymentMethods ||
     !method ||
     (isCash && !canPayCash);
-  const readyToPay = !payDisabled && !saveError && shiftAllowsPayment;
+  const readyToPay = !trialLimitReached && !payDisabled && !saveError && shiftAllowsPayment;
   const cashInputValid =
     cashInput !== "" &&
     Number.isSafeInteger(Number(cashInput)) &&
@@ -615,11 +621,18 @@ function PaymentForm({
     setDrawer(null);
   }
 
+  function blockTrialPayment() {
+    if (!hasReachedTrialLimit(useAuthStore.getState().session?.account)) return false;
+    setDrawer(null);
+    setTrialDialogOpen(true);
+    return true;
+  }
+
   async function finish(proof?: File, proofPreview?: string) {
+    if (saving.current || blockTrialPayment()) return;
     if (
       !method ||
       checkingPaymentMethods ||
-      saving.current ||
       (isCash && !canPayCash) ||
       (isQris && !pendingSale && !proof)
     )
@@ -651,6 +664,7 @@ function PaymentForm({
       }
       if (orderOwner(useAuthStore.getState().session) !== draftOwner)
         throw new Error("Cabang atau akun berubah. Buka ulang pembayaran.");
+      if (blockTrialPayment()) return;
       const payment: PaymentReceipt = {
         ...totals,
         order,
@@ -703,6 +717,12 @@ function PaymentForm({
       refreshCashSessionData(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
     } catch (error) {
+      if (error instanceof TransactionTrialLimitError) {
+        setDrawer(null);
+        setTrialError(error);
+        setTrialDialogOpen(true);
+        return;
+      }
       refreshCashSessionData(queryClient);
       if (pendingSale)
         void queryClient.invalidateQueries({
@@ -965,13 +985,12 @@ function PaymentForm({
             type="button"
             className="h-12 w-full rounded-xl"
             loading={
-              checkingShift ||
-              methodsQuery.isPending ||
-              methodsQuery.isFetching ||
-              (busy && isCash)
+              (busy && isCash) ||
+              (!trialLimitReached && (checkingShift || methodsQuery.isPending || methodsQuery.isFetching))
             }
-            disabled={payDisabled}
+            disabled={busy || (!trialLimitReached && payDisabled)}
             onClick={() => {
+              if (blockTrialPayment()) return;
               if (requiresShift && cashSession.isError) {
                 setSaveError("Status shift belum bisa diperiksa. Coba lagi.");
                 void cashSession.refetch();
@@ -1221,6 +1240,16 @@ function PaymentForm({
         </DrawerContent>
       </Drawer>
       <PaymentLeaveDialog busy={busy} pending={!!pendingSale} />
+      <TrialDialog
+        open={trialDialogOpen}
+        onClose={() => {
+          setTrialDialogOpen(false);
+          setTrialError(undefined);
+        }}
+        reason="limit"
+        message={trialError?.message}
+        submessage={trialError?.submessage}
+      />
     </div>
   );
 }

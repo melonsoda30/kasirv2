@@ -16,6 +16,8 @@ export interface Product {
   id: string
   title: string
   price: number
+  useHpp?: boolean
+  hpp?: number
   category: string
   categoryName?: string
   image: string

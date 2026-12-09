@@ -4,12 +4,18 @@ import { z } from "zod";
 import { request } from "@/lib/api";
 import {
   getCashierBranches,
+  hasReachedTrialLimit,
   isAdminAccount,
+  useAuthStore,
   type Account,
 } from "@/features/auth/auth-store";
 import { formatShiftMessage } from "@/features/cash-session/cash-session-api";
 import { fetchTransactionDetail } from "@/features/sales/sales-api";
-import type { Sale, SaleDiscount, SaleFee } from "@/features/sales/sales-summary";
+import type {
+  Sale,
+  SaleDiscount,
+  SaleFee,
+} from "@/features/sales/sales-summary";
 
 export const MAX_PAYMENT_PROOF_SIZE = 100_000;
 
@@ -39,7 +45,9 @@ export function percentageOf(amount: number, percentage: number) {
 
 export function customerPaymentFee(method?: PaymentMethodSelection) {
   const fee = method?.fee;
-  return method?.feeBearer === "customer" && fee && fee.amount > 0 ? fee : undefined;
+  return method?.feeBearer === "customer" && fee && fee.amount > 0
+    ? fee
+    : undefined;
 }
 
 function applyPaymentDiscounts(
@@ -48,7 +56,8 @@ function applyPaymentDiscounts(
 ) {
   let total = beforeDiscount;
   const discountAmounts = discounts.map(({ type, value }) => {
-    const amount = type === "percent" ? percentageOf(beforeDiscount, value) : value;
+    const amount =
+      type === "percent" ? percentageOf(beforeDiscount, value) : value;
     const applied = Math.min(total, amount);
     total -= applied;
     return applied;
@@ -64,7 +73,12 @@ function calculatePaymentTotals(
   subtotal: number,
   additionalAmount: number,
   discounts: Pick<SaleDiscount, "value" | "type">[],
-  { paymentFeeRate = 0, fixedFee = 0, taxRate = 0, recordedTotal }: {
+  {
+    paymentFeeRate = 0,
+    fixedFee = 0,
+    taxRate = 0,
+    recordedTotal,
+  }: {
     paymentFeeRate?: number;
     fixedFee?: number;
     taxRate?: number;
@@ -75,15 +89,18 @@ function calculatePaymentTotals(
   const discountBase = subtotal + additionalAmount + (hasTax ? 0 : fixedFee);
   const discounted = applyPaymentDiscounts(discountBase, discounts);
   const taxAmount = percentageOf(discounted.total, taxRate);
-  const beforeMethodFee = discounted.total + taxAmount + (hasTax ? fixedFee : 0);
-  const percentageFee = Math.round(beforeMethodFee * paymentFeeRate / 100);
+  const beforeMethodFee =
+    discounted.total + taxAmount + (hasTax ? fixedFee : 0);
+  const percentageFee = Math.round((beforeMethodFee * paymentFeeRate) / 100);
   const total = beforeMethodFee + percentageFee;
   if (recordedTotal !== undefined && total !== recordedTotal) {
     // Existing receipts may have calculated PPN from the product subtotal.
     const previousTax = percentageOf(subtotal, taxRate);
     const previousBase = subtotal + additionalAmount + fixedFee + previousTax;
     const previousDiscounted = applyPaymentDiscounts(previousBase, discounts);
-    const previousPercentageFee = Math.round(previousDiscounted.total * paymentFeeRate / 100);
+    const previousPercentageFee = Math.round(
+      (previousDiscounted.total * paymentFeeRate) / 100,
+    );
     const previousTotal = previousDiscounted.total + previousPercentageFee;
     if (!paymentFeeRate || previousTotal === recordedTotal) {
       return {
@@ -102,17 +119,29 @@ function calculatePaymentTotals(
       ...applyPaymentDiscounts(previousBase + legacyFee, discounts),
     };
   }
-  return { subtotal, taxAmount, methodFeeAmount: fixedFee + percentageFee, ...discounted, total };
+  return {
+    subtotal,
+    taxAmount,
+    methodFeeAmount: fixedFee + percentageFee,
+    ...discounted,
+    total,
+  };
 }
 
 export function recordedPaymentTotals(sale: Sale, subtotal: number) {
   const additionalPrices = sale.additionalPrices ?? [];
-  const fixedFee = storedFixedFee(additionalPrices, sale.paymentFee)?.value ?? 0;
+  const fixedFee =
+    storedFixedFee(additionalPrices, sale.paymentFee)?.value ?? 0;
   return calculatePaymentTotals(
     subtotal,
     additionalPrices.reduce((sum, { value }) => sum + value, 0) - fixedFee,
     sale.discounts ?? [],
-    { paymentFeeRate: sale.paymentFee, fixedFee, taxRate: sale.tax, recordedTotal: sale.total },
+    {
+      paymentFeeRate: sale.paymentFee,
+      fixedFee,
+      taxRate: sale.tax,
+      recordedTotal: sale.total,
+    },
   );
 }
 
@@ -163,13 +192,58 @@ type PaymentResponse = {
   status?: string;
   msg?: string;
   message?: string;
+  submsg?: string;
+  data?: { license?: { trial?: unknown } };
   trx_id?: string;
   trx_status?: string;
 };
+
+const trialUsageSchema = z.object({
+  is_trial: z.boolean(),
+  limit: z.number().int().nonnegative(),
+  used: z.number().int().nonnegative(),
+  left: z.number().int().nonnegative(),
+  limit_reached: z.boolean(),
+});
+
+export class TransactionTrialLimitError extends Error {
+  readonly submessage?: string;
+
+  constructor(message: string, submessage?: string) {
+    super(message);
+    this.submessage = submessage;
+  }
+}
+
+function readTransactionTrialLimit(
+  response: PaymentResponse | null | undefined,
+  sessionVersion: number,
+) {
+  const trial = trialUsageSchema.safeParse(response?.data?.license?.trial);
+  if (
+    !trial.success ||
+    !hasReachedTrialLimit({ license: { trial: trial.data } })
+  )
+    return;
+
+  const auth = useAuthStore.getState();
+  if (auth.sessionVersion === sessionVersion && auth.session) {
+    auth.updateAccount({
+      license: { ...auth.session.account.license, trial: trial.data },
+    });
+  }
+  return new TransactionTrialLimitError(
+    response?.msg || response?.message || "Trial habis.",
+    response?.submsg,
+  );
+}
 const pendingOrders = new Set<string>();
 const paymentFeeTitle = "Biaya pembayaran";
 
-type PaymentAdjustments = { additionalPrices?: SaleFee[]; discounts?: SaleDiscount[] };
+type PaymentAdjustments = {
+  additionalPrices?: SaleFee[];
+  discounts?: SaleDiscount[];
+};
 
 export type SalePaymentChanges = PaymentAdjustments & {
   method: PaymentReceipt["method"];
@@ -178,7 +252,10 @@ export type SalePaymentChanges = PaymentAdjustments & {
   proof?: File;
 };
 
-function storedFixedFee(fees: readonly SaleFee[] | undefined, paymentFee?: number) {
+function storedFixedFee(
+  fees: readonly SaleFee[] | undefined,
+  paymentFee?: number,
+) {
   const last = fees?.at(-1);
   if (!paymentFee && last?.title === paymentFeeTitle) return last;
 }
@@ -186,13 +263,23 @@ function storedFixedFee(fees: readonly SaleFee[] | undefined, paymentFee?: numbe
 function recordedFixedFee(sale: Sale, method?: PaymentReceipt["method"]) {
   const last = storedFixedFee(sale.additionalPrices, sale.paymentFee);
   const fee = method?.fee;
-  if (last && fee && fee.type !== "percent" &&
-    (last.value === fee.amount || sale.status === "pending")) return last;
+  if (
+    last &&
+    fee &&
+    fee.type !== "percent" &&
+    (last.value === fee.amount || sale.status === "pending")
+  )
+    return last;
 }
 
-export function editableSaleFees(sale: Sale, method?: PaymentReceipt["method"]) {
+export function editableSaleFees(
+  sale: Sale,
+  method?: PaymentReceipt["method"],
+) {
   const fees = sale.additionalPrices ?? [];
-  return (recordedFixedFee(sale, method) ? fees.slice(0, -1) : fees).filter(({ value }) => value !== 0);
+  return (recordedFixedFee(sale, method) ? fees.slice(0, -1) : fees).filter(
+    ({ value }) => value !== 0,
+  );
 }
 
 export function pendingPaymentDetails(
@@ -206,35 +293,57 @@ export function pendingPaymentDetails(
   const subtotal = sale.subtotal ?? orderTotal(order);
   const taxChanged = taxRate !== (sale.tax ?? 0);
   const methodChanged = !!method && method.code !== recordedMethod?.code;
-  const useCurrentFee = methodChanged || (sale.status === "pending" && !!method);
+  const useCurrentFee =
+    methodChanged || (sale.status === "pending" && !!method);
   const currentFee = customerPaymentFee(method);
   const savedPaymentFee = sale.paymentFee ?? 0;
   const savedFixedFee = recordedFixedFee(sale, recordedMethod);
   const paymentFee = useCurrentFee
-    ? (currentFee?.type === "percent" ? currentFee.amount : 0)
+    ? currentFee?.type === "percent"
+      ? currentFee.amount
+      : 0
     : savedPaymentFee;
   let fixedFee = savedFixedFee?.value ?? 0;
-  if (useCurrentFee) fixedFee = currentFee && currentFee.type !== "percent" ? currentFee.amount : 0;
+  if (useCurrentFee)
+    fixedFee =
+      currentFee && currentFee.type !== "percent" ? currentFee.amount : 0;
   const paymentFeeChanged = paymentFee !== savedPaymentFee;
   const fixedFeeChanged = fixedFee !== (savedFixedFee?.value ?? 0);
-  const extraFees = adjustments.additionalPrices ?? editableSaleFees(sale, recordedMethod);
-  const fees = fixedFee ? [...extraFees, { title: paymentFeeTitle, value: fixedFee }] : extraFees;
-  const discounts = adjustments.discounts ?? (sale.discounts ?? []).filter(({ value }) => value !== 0);
+  const extraFees =
+    adjustments.additionalPrices ?? editableSaleFees(sale, recordedMethod);
+  const fees = fixedFee
+    ? [...extraFees, { title: paymentFeeTitle, value: fixedFee }]
+    : extraFees;
+  const discounts =
+    adjustments.discounts ??
+    (sale.discounts ?? []).filter(({ value }) => value !== 0);
   let replacementFees: AdditionalFee[] | undefined;
   if (adjustments.additionalPrices || fixedFeeChanged) {
-    replacementFees = fees.map(({ title, value }) => ({ name: title, amount: value }));
+    replacementFees = fees.map(({ title, value }) => ({
+      name: title,
+      amount: value,
+    }));
     const lastFee = sale.additionalPrices?.at(-1);
     // An indexed multipart array needs an entry to replace the last stored adjustment.
-    if (!replacementFees.length && lastFee) replacementFees = [{ name: lastFee.title, amount: 0 }];
+    if (!replacementFees.length && lastFee)
+      replacementFees = [{ name: lastFee.title, amount: 0 }];
   }
   let replacementDiscounts = adjustments.discounts;
   const lastDiscount = sale.discounts?.at(-1);
   if (replacementDiscounts?.length === 0 && lastDiscount) {
     replacementDiscounts = [{ ...lastDiscount, value: 0 }];
   }
-  const paymentChanged = methodChanged || paymentFeeChanged || fixedFeeChanged || taxChanged || !!adjustments.additionalPrices || !!adjustments.discounts;
-  const recalculatePendingTotal = sale.status === "pending" && !!method && (paymentFee > 0 || taxRate > 0);
-  const fixedFeeInList = fixedFee || (storedFixedFee(fees, paymentFee)?.value ?? 0);
+  const paymentChanged =
+    methodChanged ||
+    paymentFeeChanged ||
+    fixedFeeChanged ||
+    taxChanged ||
+    !!adjustments.additionalPrices ||
+    !!adjustments.discounts;
+  const recalculatePendingTotal =
+    sale.status === "pending" && !!method && (paymentFee > 0 || taxRate > 0);
+  const fixedFeeInList =
+    fixedFee || (storedFixedFee(fees, paymentFee)?.value ?? 0);
   const totals = calculatePaymentTotals(
     subtotal,
     fees.reduce((sum, { value }) => sum + value, 0) - fixedFeeInList,
@@ -243,10 +352,12 @@ export function pendingPaymentDetails(
       paymentFeeRate: paymentFee,
       fixedFee: fixedFeeInList,
       taxRate,
-      recordedTotal: paymentChanged || recalculatePendingTotal ? undefined : sale.total,
+      recordedTotal:
+        paymentChanged || recalculatePendingTotal ? undefined : sale.total,
     },
   );
-  const totalChanged = paymentChanged || (recalculatePendingTotal && totals.total !== sale.total);
+  const totalChanged =
+    paymentChanged || (recalculatePendingTotal && totals.total !== sale.total);
   const updates: PendingPayment = {
     ...((methodChanged || paymentFeeChanged) && { paymentFee }),
     ...(taxChanged && { ppn: taxRate }),
@@ -296,7 +407,11 @@ function appendPendingPayment(data: FormData, payment: PendingPayment) {
   for (const [field, value] of Object.entries(amounts)) {
     if (value !== undefined) data.set(field, String(value));
   }
-  appendAdjustments(data, payment.additionalPrices ?? [], payment.discounts ?? []);
+  appendAdjustments(
+    data,
+    payment.additionalPrices ?? [],
+    payment.discounts ?? [],
+  );
 }
 
 export async function resolvePendingTransaction(
@@ -306,33 +421,39 @@ export async function resolvePendingTransaction(
 ) {
   const data = new FormData();
   if (payment) appendPendingPayment(data, payment);
-  return mutateTransaction(
-    id,
-    payment ? "pay_trx" : "cancel_trx",
-    data,
-    { branchId },
-  );
+  return mutateTransaction(id, payment ? "pay_trx" : "cancel_trx", data, {
+    branchId,
+  });
 }
 
 export function payPendingTransaction(
   payment: PaymentReceipt,
-  adjustments: Pick<PendingPayment, "additionalPrices" | "discounts"> | undefined,
+  adjustments:
+    Pick<PendingPayment, "additionalPrices" | "discounts"> | undefined,
   branchId?: string,
 ) {
   const { method, order, paid, change, ppn, subtotal, total } = payment;
-  return resolvePendingTransaction(order.id, {
-    methodCode: method.code,
-    paymentFee: method.fee?.type === "percent" ? method.fee.amount : 0,
-    ...(method.kind === "cash" && { paid, change }),
-    ppn,
-    subtotal,
-    total,
-    additionalPrices: adjustments?.additionalPrices,
-    discounts: adjustments?.discounts,
-  }, branchId);
+  return resolvePendingTransaction(
+    order.id,
+    {
+      methodCode: method.code,
+      paymentFee: method.fee?.type === "percent" ? method.fee.amount : 0,
+      ...(method.kind === "cash" && { paid, change }),
+      ppn,
+      subtotal,
+      total,
+      additionalPrices: adjustments?.additionalPrices,
+      discounts: adjustments?.discounts,
+    },
+    branchId,
+  );
 }
 
-export async function editPendingOrder(order: OrderDraft, transaction: Sale, methodCode = transaction.paymentCode) {
+export async function editPendingOrder(
+  order: OrderDraft,
+  transaction: Sale,
+  methodCode = transaction.paymentCode,
+) {
   if (transaction.id !== order.id || transaction.status !== "pending") {
     throw new Error("Pesanan sudah tidak menunggu pembayaran.");
   }
@@ -341,12 +462,17 @@ export async function editPendingOrder(order: OrderDraft, transaction: Sale, met
   if (sales) data.set("sales", sales);
   const subtotal = orderTotal(order);
   const additionalPrices = transaction.additionalPrices ?? [];
-  const fixedFee = storedFixedFee(additionalPrices, transaction.paymentFee)?.value ?? 0;
+  const fixedFee =
+    storedFixedFee(additionalPrices, transaction.paymentFee)?.value ?? 0;
   const { total } = calculatePaymentTotals(
     subtotal,
     additionalPrices.reduce((sum, { value }) => sum + value, 0) - fixedFee,
     transaction.discounts ?? [],
-    { paymentFeeRate: transaction.paymentFee, taxRate: transaction.tax, fixedFee },
+    {
+      paymentFeeRate: transaction.paymentFee,
+      taxRate: transaction.tax,
+      fixedFee,
+    },
   );
   appendPendingPayment(data, {
     methodCode,
@@ -355,7 +481,10 @@ export async function editPendingOrder(order: OrderDraft, transaction: Sale, met
     paymentFee: transaction.paymentFee,
     paid: transaction.paid,
     change: transaction.change,
-    additionalPrices: additionalPrices.map(({ title, value }) => ({ name: title, amount: value })),
+    additionalPrices: additionalPrices.map(({ title, value }) => ({
+      name: title,
+      amount: value,
+    })),
     discounts: transaction.discounts,
   });
   appendProducts(data, order.items);
@@ -364,26 +493,52 @@ export async function editPendingOrder(order: OrderDraft, transaction: Sale, met
   });
 }
 
-export async function editSalePayment(sale: Sale, changes: SalePaymentChanges, branchId?: string) {
+export async function editSalePayment(
+  sale: Sale,
+  changes: SalePaymentChanges,
+  branchId?: string,
+) {
   if (sale.status !== "complete" && sale.status !== "pending") {
     throw new Error("Status transaksi ini tidak dapat diedit.");
   }
-  if (!changes.method.code.trim()) throw new Error("Pilih metode pembayaran yang aktif.");
+  if (!changes.method.code.trim())
+    throw new Error("Pilih metode pembayaran yang aktif.");
   if (changes.proof) {
-    if (!acceptsPaymentProof(changes.method)) throw new Error("Bukti pembayaran hanya tersedia untuk metode QRIS.");
-    if (changes.proof.size >= MAX_PAYMENT_PROOF_SIZE) throw new Error("Bukti pembayaran harus berukuran di bawah 100 KB.");
+    if (!acceptsPaymentProof(changes.method))
+      throw new Error("Bukti pembayaran hanya tersedia untuk metode QRIS.");
+    if (changes.proof.size >= MAX_PAYMENT_PROOF_SIZE)
+      throw new Error("Bukti pembayaran harus berukuran di bawah 100 KB.");
   }
   const { totals, updates } = pendingPaymentDetails(
-    pendingOrderDraft(sale), sale, changes.method, changes.recordedMethod, changes,
+    pendingOrderDraft(sale),
+    sale,
+    changes.method,
+    changes.recordedMethod,
+    changes,
   );
-  if (updates.total !== undefined && sale.subtotal === undefined && !sale.items.length) {
-    throw new Error("Subtotal transaksi tidak tersedia untuk menghitung ulang pembayaran.");
+  if (
+    updates.total !== undefined &&
+    sale.subtotal === undefined &&
+    !sale.items.length
+  ) {
+    throw new Error(
+      "Subtotal transaksi tidak tersedia untuk menghitung ulang pembayaran.",
+    );
   }
   const data = new FormData();
-  const payment: PendingPayment = { ...updates, methodCode: changes.method.code, total: totals.total };
+  const payment: PendingPayment = {
+    ...updates,
+    methodCode: changes.method.code,
+    total: totals.total,
+  };
   if (changes.method.kind === "cash") {
     const paid = changes.paid;
-    if (paid === undefined || !Number.isSafeInteger(paid) || paid < 0 || (paid < totals.total && (sale.status === "complete" || paid > 0))) {
+    if (
+      paid === undefined ||
+      !Number.isSafeInteger(paid) ||
+      paid < 0 ||
+      (paid < totals.total && (sale.status === "complete" || paid > 0))
+    ) {
       throw new Error("Nominal tunai harus mencukupi total pembayaran.");
     }
     payment.paid = paid;
@@ -414,25 +569,46 @@ const refundResponse = z.object({
 });
 
 export function isValidPartialRefund(nominal: number, total: number) {
-  return Number.isFinite(nominal) && Number.isFinite(total) && nominal > 0 && nominal < total;
+  return (
+    Number.isFinite(nominal) &&
+    Number.isFinite(total) &&
+    nominal > 0 &&
+    nominal < total
+  );
 }
 
-export async function refundSale(sale: Sale, refund: TransactionRefund, branchId?: string) {
-  if (sale.status !== "complete") throw new Error("Refund hanya tersedia untuk transaksi lunas.");
-  if (!Number.isFinite(sale.total) || sale.total <= 0) throw new Error("Total pembayaran tidak valid.");
+export async function refundSale(
+  sale: Sale,
+  refund: TransactionRefund,
+  branchId?: string,
+) {
+  if (sale.status !== "complete")
+    throw new Error("Refund hanya tersedia untuk transaksi lunas.");
+  if (!Number.isFinite(sale.total) || sale.total <= 0)
+    throw new Error("Total pembayaran tidak valid.");
   const reason = refund.reason?.trim();
   if (!reason) throw new Error("Alasan refund wajib diisi.");
   if (refund.isPartial && !isValidPartialRefund(refund.nominal, sale.total)) {
-    throw new Error("Nominal refund parsial harus lebih dari nol dan di bawah total pembayaran.");
+    throw new Error(
+      "Nominal refund parsial harus lebih dari nol dan di bawah total pembayaran.",
+    );
   }
   const status = refund.isPartial ? "refund_partial" : "refund_full";
   const data = new FormData();
   data.set("refund_status", status);
   data.set("refund_reason", reason);
   if (refund.isPartial) data.set("refund_amount", String(refund.nominal));
-  const response = refundResponse.safeParse(await mutateTransaction(sale.id, "edit_trx", data, { branchId }));
-  if (!response.success || response.data.trx_id !== sale.id || response.data.trx_status !== status) {
-    throw new Error("Server belum mengonfirmasi refund. Periksa detail transaksi sebelum mencoba lagi.");
+  const response = refundResponse.safeParse(
+    await mutateTransaction(sale.id, "edit_trx", data, { branchId }),
+  );
+  if (
+    !response.success ||
+    response.data.trx_id !== sale.id ||
+    response.data.trx_status !== status
+  ) {
+    throw new Error(
+      "Server belum mengonfirmasi refund. Periksa detail transaksi sebelum mencoba lagi.",
+    );
   }
   return {
     id: response.data.trx_id,
@@ -461,6 +637,7 @@ async function mutateTransaction(
   data.set("action", action);
   data.set("trx_id", id);
   const isRefund = data.has("refund_status");
+  const { sessionVersion } = useAuthStore.getState();
   pendingOrders.add(id);
   try {
     if (branchId && (await fetchTransactionDetail(id)).branchId !== branchId) {
@@ -471,14 +648,21 @@ async function mutateTransaction(
       method: "POST",
       data,
     });
-    if (response?.status !== "success")
+    if (response?.status !== "success") {
+      const trialError =
+        action === "pay_trx" &&
+        readTransactionTrialLimit(response, sessionVersion);
+      if (trialError) throw trialError;
       throw new Error(
         formatShiftMessage(
           response?.msg ||
             response?.message ||
-            (isRefund ? "Server belum mengonfirmasi refund." : "Server belum mengonfirmasi perubahan pesanan."),
+            (isRefund
+              ? "Server belum mengonfirmasi refund."
+              : "Server belum mengonfirmasi perubahan pesanan."),
         ),
       );
+    }
     if (
       action === "pay_trx" &&
       ((response.trx_id && response.trx_id !== id) ||
@@ -497,6 +681,10 @@ async function mutateTransaction(
     return response;
   } catch (error) {
     if (isAxiosError<PaymentResponse>(error)) {
+      const trialError =
+        action === "pay_trx" &&
+        readTransactionTrialLimit(error.response?.data, sessionVersion);
+      if (trialError) throw trialError;
       if (!error.response || error.response.status >= 500) {
         throw new Error(
           isRefund
@@ -509,7 +697,9 @@ async function mutateTransaction(
         formatShiftMessage(
           error.response.data?.msg ||
             error.response.data?.message ||
-            (isRefund ? "Server menolak refund." : "Server menolak perubahan pesanan."),
+            (isRefund
+              ? "Server menolak refund."
+              : "Server menolak perubahan pesanan."),
         ),
         { cause: error },
       );
@@ -634,7 +824,10 @@ export async function savePayment(
     );
   }
   if (payment.proof) data.set("payment_upload_file", payment.proof);
-  const fees = payment.additionalPrices.map(({ title, value }) => ({ name: title, amount: value }));
+  const fees = payment.additionalPrices.map(({ title, value }) => ({
+    name: title,
+    amount: value,
+  }));
   const methodFee = customerPaymentFee(payment.method);
   if (methodFee?.type === "percent") {
     data.set("payment_fee", String(methodFee.amount));
@@ -642,10 +835,13 @@ export async function savePayment(
     fees.push({ name: paymentFeeTitle, amount: payment.methodFeeAmount });
   }
   const discounts = payment.discounts.map((discount, index) =>
-    discount.type === "fixed" ? { ...discount, value: payment.discountAmounts[index] } : discount,
+    discount.type === "fixed"
+      ? { ...discount, value: payment.discountAmounts[index] }
+      : discount,
   );
   appendAdjustments(data, fees, discounts);
   appendProducts(data, items);
+  const { sessionVersion } = useAuthStore.getState();
   pendingOrders.add(orderId);
   try {
     const response = await request<PaymentResponse | null>({
@@ -654,6 +850,8 @@ export async function savePayment(
       data,
     });
     if (response?.status !== "success") {
+      const trialError = readTransactionTrialLimit(response, sessionVersion);
+      if (trialError) throw trialError;
       throw new Error(
         formatShiftMessage(
           response?.msg ||
@@ -662,9 +860,16 @@ export async function savePayment(
         ),
       );
     }
-    return typeof response.trx_id === "string" ? response.trx_id.trim() || undefined : undefined;
+    return typeof response.trx_id === "string"
+      ? response.trx_id.trim() || undefined
+      : undefined;
   } catch (error) {
     if (isAxiosError<PaymentResponse>(error)) {
+      const trialError = readTransactionTrialLimit(
+        error.response?.data,
+        sessionVersion,
+      );
+      if (trialError) throw trialError;
       if (!error.response || error.response.status >= 500) {
         throw new Error(
           "Status transaksi belum diketahui. Periksa riwayat penjualan sebelum mencoba lagi.",

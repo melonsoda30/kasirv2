@@ -21,6 +21,10 @@
   @apply px-4 sm:px-6;
 }
 
+.mobile-layout header:is(.fixed, .sticky).top-0 {
+  top: var(--layout-banner-height, 0px);
+}
+
 @utility modal-backdrop {
   @apply fixed inset-0 z-50 bg-black/25 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none;
 }

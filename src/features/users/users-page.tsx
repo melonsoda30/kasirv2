@@ -26,9 +26,11 @@ import { API_BASE_URL } from "@/lib/api";
 import {
   getAdminBranch,
   getBranchFilterId,
+  isTrialAccount,
   useAuthStore,
 } from "@/features/auth/auth-store";
 import { AdminBranchSwitcher } from "@/features/auth/admin-branch-drawer";
+import { TrialDialog } from "@/features/auth/trial-dialog";
 import {
   canManageUsers,
   useUsers,
@@ -205,6 +207,8 @@ export function UsersPage() {
     getBranchFilterId(getAdminBranch(state.session)?.id),
   );
   const canManage = useAuthStore((state) => canManageUsers(state.session?.account));
+  const isTrial = useAuthStore((state) => isTrialAccount(state.session?.account));
+  const [trialDialogOpen, setTrialDialogOpen] = useState(false);
   const [showTitle, setShowTitle] = useState(true);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ ...defaultFilters });
@@ -274,7 +278,13 @@ export function UsersPage() {
             onChange={(event) => setSearch(event.target.value)}
           />
           <UserFilterDrawer filters={filters} onSave={setFilters} />
-          {canManage && (
+          {canManage && isTrial && (
+            <Button type="button" size="icon" className="size-12" aria-label="Tambah pengguna" title="Tambah pengguna"
+              onClick={() => setTrialDialogOpen(true)}>
+              <Plus aria-hidden="true" />
+            </Button>
+          )}
+          {canManage && !isTrial && (
             <Button asChild size="icon" className="size-12">
               <Link to="/users/tambah" aria-label="Tambah pengguna" title="Tambah pengguna">
                 <Plus aria-hidden="true" />
@@ -343,6 +353,7 @@ export function UsersPage() {
           </div>
         )}
       </main>
+      <TrialDialog open={trialDialogOpen} onClose={() => setTrialDialogOpen(false)} reason="add-user" />
     </>
   );
 }

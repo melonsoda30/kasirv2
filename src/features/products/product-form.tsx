@@ -3,6 +3,7 @@ import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { InputNominal } from "@/components/input-nominal";
@@ -41,6 +42,7 @@ const fieldLabels: Record<string, string> = {
   photo: "Foto produk",
   title: "Nama produk",
   price: "Harga",
+  hpp: "Nominal HPP",
   discountType: "Jenis diskon",
   discount: "Nominal diskon",
   stock: "Jumlah stok",
@@ -103,6 +105,8 @@ export function ProductForm({ product, branchGuardRef }: {
       store: defaultStore,
       title: product?.title ?? "",
       price: product ? String(product.price) : "",
+      useHpp: product?.useHpp ?? false,
+      hpp: String(product?.hpp ?? ""),
       photo:
         product?.photo ||
         (product?.image
@@ -163,6 +167,8 @@ export function ProductForm({ product, branchGuardRef }: {
           image: imageFile,
           name: parsed.title,
           price: parsed.price,
+          useHpp: parsed.useHpp,
+          hpp: parsed.hpp,
           description: parsed.description.trim(),
           discount: parsed.discount,
           discountType: parsed.discountType,
@@ -418,6 +424,44 @@ export function ProductForm({ product, branchGuardRef }: {
                   aria-describedby="price-error"
                 />
                 <Errors id="price-error" errors={field.state.meta.errors} />
+              </div>
+            )}
+          </form.Field>
+
+          <form.Field name="useHpp">
+            {(field) => (
+              <div className="space-y-3">
+                <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium has-disabled:cursor-not-allowed has-disabled:opacity-50">
+                  <Checkbox
+                    name={field.name}
+                    checked={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.checked)}
+                    onBlur={field.handleBlur}
+                  />
+                  Gunakan sistem HPP
+                </label>
+                {field.state.value && (
+                  <form.Field name="hpp">
+                    {(field) => (
+                      <div className="space-y-2">
+                        <label htmlFor="product-hpp" className="text-sm font-medium">
+                          Nominal HPP <span aria-hidden="true">*</span>
+                        </label>
+                        <InputNominal
+                          id="product-hpp"
+                          name={field.name}
+                          value={field.state.value}
+                          onValueChange={field.handleChange}
+                          onBlur={field.handleBlur}
+                          aria-required
+                          aria-invalid={!field.state.meta.isValid}
+                          aria-describedby="hpp-error"
+                        />
+                        <Errors id="hpp-error" errors={field.state.meta.errors} />
+                      </div>
+                    )}
+                  </form.Field>
+                )}
               </div>
             )}
           </form.Field>

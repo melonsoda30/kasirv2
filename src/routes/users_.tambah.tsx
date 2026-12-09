@@ -1,12 +1,13 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { PageLayout } from "@/components/page-layout";
-import { getAuthSession } from "@/features/auth/auth-store";
+import { getAuthSession, isTrialAccount } from "@/features/auth/auth-store";
 import { UserForm } from "@/features/users/user-form";
 import { canManageUsers, useChangeUser } from "@/features/users/users-api";
 
 export const Route = createFileRoute("/users_/tambah")({
   beforeLoad: () => {
-    if (!canManageUsers(getAuthSession()?.account)) {
+    const account = getAuthSession()?.account;
+    if (!canManageUsers(account) || isTrialAccount(account)) {
       throw redirect({ to: "/users", replace: true });
     }
   },

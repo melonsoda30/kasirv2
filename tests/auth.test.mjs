@@ -50,6 +50,18 @@ const { api } = await import('../src/lib/api.ts')
 const { login } = await import('../src/features/auth/login.ts')
 const { AxiosError } = await import('axios')
 
+const trialLicense = {
+  status: 'trial', status_label: 'Masa Uji', is_active: true, read_only: false, expiring_soon: false,
+  expires_at: '2027-01-09', days_left: 31, warn_days: 10, has_license: true,
+  trial: { is_trial: true, limit: 10, used: 0, left: 10, limit_reached: false },
+}
+
+const subscriptionLicense = {
+  ...trialLicense,
+  status: 'active', status_label: 'Aktif',
+  trial: { is_trial: false, limit: 0, used: 0, left: 0, limit_reached: false },
+}
+
 test('login sends the remember preference to the API and uses access tokens for protected requests', async () => {
   assert.equal(getAuthSession(), null)
   let sent
@@ -83,6 +95,7 @@ test('login sends the remember preference to the API and uses access tokens for 
   response.data.refresh = {
     token: 'test-refresh-token', expires_at: '2026-12-19 09:55:50', expires_in: 2_592_000,
   }
+  response.data.license = trialLicense
   const updatedSession = await login('tester', 'test-password', true)
   assert.equal(sent.data.get('rememberme'), '1')
   assert.equal(updatedSession.token, 'test-access-token')
@@ -90,6 +103,7 @@ test('login sends the remember preference to the API and uses access tokens for 
   assert.ok(Math.abs(updatedSession.expiresAt - Date.now() - 3_600_000) < 1000)
   assert.equal(updatedSession.refresh.token, 'test-refresh-token')
   assert.equal(updatedSession.refresh.expiresAt - updatedSession.expiresAt, 2_588_400_000)
+  assert.deepEqual(updatedSession.account.license, trialLicense)
   assert.equal(session.account.account_id, '1')
   assert.equal(session.account.event_id, 'EVT-001')
   assert.equal(session.account.event_location, 'Bazar Kemang 2026')
@@ -113,8 +127,14 @@ test('login sends the remember preference to the API and uses access tokens for 
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-token-only')
   useAuthStore.getState().setSession(updatedSession)
+  assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, trialLicense)
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-access-token')
+  response.data.license = subscriptionLicense
+  const subscribedSession = await login('tester', 'test-password', true)
+  useAuthStore.getState().setSession(subscribedSession)
+  assert.deepEqual(getAuthSession().account.license, subscriptionLicense)
+  assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, false)
   await login('tester', 'test-password')
   assert.equal(sent.headers.get('Authorization'), undefined)
 
@@ -139,6 +159,55 @@ test('login sends the remember preference to the API and uses access tokens for 
   api.defaults.adapter = async (config) => ({ config, status: 200, headers: {}, data: { message: 'Invalid credentials' } })
   await assert.rejects(login('tester', 'incorrect'), /Invalid credentials/)
   assert.equal(getAuthSession(), null)
+})
+
+test('admin renewal reuses the server invoice and confirms a new license period', async () => {
+  const { Route } = await import('../src/routes/langganan.tsx')
+  const { confirmedRenewal, createRenewal, fetchRenewalStatus } = await import('../src/features/auth/subscription-api.ts')
+  const account = { account_id: '2', account_username: 'admin', account_role: 'admin' }
+  const session = { account, token: 'test-token', expiresAt: Date.now() + 60_000 }
+  const invoice = {
+    created: false, invoice_no: 'INV-RENEW', payment_url: 'https://example.invalid/invoice', amount: 1440000,
+    amount_text: 'Rp 1.440.000', duration_months: 12, account_count: 3, period_end: '2027-12-03',
+    expires_at: '2026-12-04 10:12:00', manual: false, message: '',
+  }
+  let sent
+  let data = invoice
+  const { setSession, clearSession } = useAuthStore.getState()
+  try {
+    setSession({ ...session, account: { ...account, account_role: 'kasir' } })
+    assert.throws(() => Route.options.beforeLoad(), (error) => error.options.to === '/profil')
+    setSession(session)
+    assert.doesNotThrow(() => Route.options.beforeLoad())
+    api.defaults.adapter = async (config) => {
+      sent = config
+      return { config, status: 200, headers: {}, data: { status: 'success', data } }
+    }
+    assert.deepEqual(await createRenewal(), invoice)
+    assert.equal(sent.url, '/registration.php')
+    assert.equal(sent.method, 'post')
+    assert.equal(sent.headers.get('Authorization'), 'Bearer test-token')
+    assert.deepEqual(sent.params, { action: 'renew' })
+    assert.equal(sent.data.has('plan_code'), false)
+    await createRenewal('KASIR-12')
+    assert.equal(sent.data.get('plan_code'), 'KASIR-12')
+
+    const pending = { invoice, previousExpiry: '2026-12-03' }
+    data = { license: { status: 'active', status_label: 'Aktif', expires_at: '2026-12-03' } }
+    assert.equal(confirmedRenewal(pending, await fetchRenewalStatus()), undefined)
+    assert.equal(sent.method, 'get')
+    assert.deepEqual(sent.params, { action: 'renew_status' })
+    assert.equal(sent.headers.get('Authorization'), 'Bearer test-token')
+    data.license.expires_at = invoice.period_end
+    assert.deepEqual(confirmedRenewal(pending, await fetchRenewalStatus()), data.license)
+    const { renewalStorageKey } = await import('../src/features/auth/auth-store.ts')
+    const invoiceKey = renewalStorageKey(account)
+    sessionStorage.setItem(invoiceKey, JSON.stringify(pending))
+    clearSession()
+    assert.equal(sessionStorage.getItem(invoiceKey), null)
+  } finally {
+    clearSession()
+  }
 })
 
 test('a session survives a new tab while the server-issued tokens allow it', async (context) => {
@@ -181,6 +250,7 @@ test('a session survives a new tab while the server-issued tokens allow it', asy
 
 test('session refresh rotates once for concurrent 401s and replays requests with the new access token', async () => {
   const account = { account_id: '1', account_username: 'tester', account_role: 'admin', event_id: 'EVT-001',
+    license: trialLicense,
     store: { id: 'EVT-001', all_branches: true, branch_id: 'all', branches: [{ id: 'BC-001' }, { id: 'BC-002' }] } }
   const nextStore = { ...account.store, name: 'Toko', branches: [{ id: 'BC-002', name: 'Cabang 2' }] }
   const payload = { status: 'success', data: {
@@ -225,11 +295,13 @@ test('session refresh rotates once for concurrent 401s and replays requests with
     assert.equal(rotated.remainingDays, 30)
     assert.equal(rotated.refresh.token, 'new-refresh')
     assert.equal(rotated.account.account_fullname, 'Nama baru')
+    assert.deepEqual(rotated.account.license, trialLicense)
     assert.equal(rotated.adminBranchId, undefined)
     assert.equal(rotated.cashierBranchId, 'BC-002')
     assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')), rotated)
     assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
 
+    payload.data.license = subscriptionLicense
     useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
     assert.ok(getAuthSession(), 'expired access can be restored with a valid refresh token')
     attempts.length = 0
@@ -237,6 +309,8 @@ test('session refresh rotates once for concurrent 401s and replays requests with
     assert.equal(rotations, 2)
     assert.deepEqual(attempts, [['/first', 'Bearer new-access']])
     assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).refresh.token, 'new-refresh')
+    assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, subscriptionLicense)
+    assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, false)
 
     useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
     api.defaults.adapter = async () => { throw new AxiosError('Network error', 'ERR_NETWORK') }
@@ -476,8 +550,9 @@ test('admin cashier mode requires an assigned branch and keeps the account on to
   }
 })
 
-test('the add-user page allows administrators and redirects cashiers to the users list', async () => {
+test('the add-user page allows paid administrators and blocks cashiers and trial administrators', async () => {
   const { Route } = await import('../src/routes/users_.tambah.tsx')
+  const { changeUser } = await import('../src/features/users/users-api.ts')
   const account = { account_id: '1', account_username: 'tester', account_role: 'kasir' }
   const session = { account, token: 'test-token-only', expiresAt: Date.now() + 60_000 }
   try {
@@ -485,8 +560,36 @@ test('the add-user page allows administrators and redirects cashiers to the user
     assert.throws(() => Route.options.beforeLoad(), (error) => error.options.to === '/users')
     useAuthStore.getState().setSession({ ...session, account: { ...account, account_role: '', event_level: 'administrator' } })
     assert.doesNotThrow(() => Route.options.beforeLoad())
+    useAuthStore.getState().setSession({ ...session, account: { ...account, account_role: 'admin', license: trialLicense } })
+    assert.throws(() => Route.options.beforeLoad(), (error) => error.options.to === '/users')
+    await assert.rejects(changeUser({ action: 'add_user', fields: { username: 'new-user' } }), /Akun trial/)
   } finally {
     useAuthStore.getState().clearSession()
+  }
+})
+
+test('an exhausted trial opens the notice once after each login', () => {
+  const { setSession, clearSession, dismissTrialLimitAfterLogin } = useAuthStore.getState()
+  try {
+    for (const trial of [
+      { ...trialLicense.trial, left: 0 },
+      { ...trialLicense.trial, limit_reached: true },
+    ]) {
+      setSession({
+        account: { account_username: 'tester', license: { ...trialLicense, trial } },
+        token: 'test-token', expiresAt: Date.now() + 60_000,
+      })
+      assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, true)
+      dismissTrialLimitAfterLogin()
+      assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, false)
+    }
+    setSession({
+      account: { account_username: 'tester', license: trialLicense },
+      token: 'test-token', expiresAt: Date.now() + 60_000,
+    })
+    assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, false)
+  } finally {
+    clearSession()
   }
 })
 
@@ -1148,6 +1251,26 @@ test('POS payment methods preserve custom codes and read the active PPN rate', a
     await assert.rejects(savePayment({ ...receipt, order: { ...receipt.order, items: [{ ...receipt.order.items[0], quantity: 0 }] } }, cashier), /Data produk/)
     await assert.rejects(savePayment({ ...receipt, proof: new File([new Uint8Array(100_000)], 'bukti.png') }, cashier, 'pending_trx'), /di bawah 100 KB/)
     assert.equal(sent, pendingRequest)
+    const { payPendingTransaction, TransactionTrialLimitError } = await import('../src/features/orders/payment-details.ts')
+    const trial = { ...trialLicense.trial, used: 10, left: 0, limit_reached: true }
+    const rejection = { status: 'error', msg: 'Masa uji sudah mencapai batas 10 transaksi.',
+      submsg: 'Transaksi sebelumnya tidak tersimpan', data: { license: { trial } } }
+    for (const action of ['add_trx', 'pay_trx']) {
+      useAuthStore.getState().setSession({ ...getAuthSession(), account: { ...cashier, license: trialLicense } })
+      api.defaults.adapter = async (config) => {
+        assert.equal(config.data.get('action'), action)
+        const response = { config, status: action === 'add_trx' ? 200 : 403, headers: {}, data: rejection }
+        if (response.status === 403) throw new AxiosError(rejection.msg, 'ERR_BAD_REQUEST', config, undefined, response)
+        return response
+      }
+      await assert.rejects(
+        action === 'add_trx' ? savePayment(receipt, cashier) : payPendingTransaction(receipt),
+        (error) => error instanceof TransactionTrialLimitError &&
+          error.message === rejection.msg && error.submessage === rejection.submsg,
+      )
+      assert.deepEqual(getAuthSession().account.license, { ...trialLicense, trial })
+      assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, { ...trialLicense, trial })
+    }
   } finally {
     useAuthStore.getState().clearSession()
   }
@@ -1259,6 +1382,12 @@ test('add and edit products send store IDs, discounts, binary images and stock s
   await saveProduct({ ...input, menuId: 'PE00048', useStock: false, stockQuantity: '' })
   assert.equal(sent.data.get('use_stock'), 'false')
   assert.equal(sent.data.get('stock_qty'), '')
+  await saveProduct({ ...input, useHpp: true, hpp: '3500' })
+  assert.equal(sent.data.get('use_hpp'), 'true')
+  assert.equal(sent.data.get('hpp'), '3500')
+  await saveProduct({ ...input, menuId: 'PE00048', useHpp: false, hpp: '3500' })
+  assert.equal(sent.data.get('use_hpp'), 'false')
+  assert.equal(sent.data.get('hpp'), '0')
   const menu = { product_sku: '1', product_name: 'Test', status: 'active', product_price: 100, discount: 10 }
   assert.equal(mapProductRecord({ ...menu, discount_type: 'percent' }).discountType, 'Persentase (%)')
   assert.equal(mapProductRecord({ ...menu, discount_type: 'fixed' }).discountType, 'Nominal')
@@ -1268,7 +1397,15 @@ test('add and edit products send store IDs, discounts, binary images and stock s
   assert.equal(mapProductRecord({ ...menu, stock_qty: '12' }).stock, 12)
   assert.equal(mapProductRecord({ ...menu, use_stock: false, stock_qty: 10 }).useStock, false)
   assert.equal(mapProductRecord({ ...menu, use_stock: 'true', stock_qty: null }).useStock, true)
-  const form = { store: 'store-0328', category: 'satuan', title: 'Test', price: '100000', photo: '', discount: '10', discountType: 'Persentase (%)', description: '' }
+  const form = { store: 'store-0328', category: 'satuan', title: 'Test', price: '100000', photo: '', discount: '10', discountType: 'Persentase (%)', description: '', useHpp: false, hpp: '' }
+  assert.equal(mapProductRecord({ ...menu, use_hpp: '0' }).useHpp, false)
+  const hppProduct = mapProductRecord({ ...menu, use_hpp: '1', hpp: '3500' })
+  assert.equal(hppProduct.useHpp, true)
+  assert.equal(hppProduct.hpp, 3500)
+  const hppForm = { ...form, useStock: false, stock: '', useHpp: true }
+  assert.equal(productSchema.safeParse(hppForm).success, false)
+  assert.equal(productSchema.safeParse({ ...hppForm, hpp: '-1' }).success, false)
+  assert.ok(productSchema.safeParse({ ...hppForm, hpp: '0' }).success)
   assert.ok(productSchema.safeParse({ ...form, useStock: false, stock: '' }).success)
   assert.ok(productSchema.safeParse({ ...form, useStock: true, stock: '0' }).success)
   assert.ok(productSchema.safeParse({ ...form, useStock: false, stock: '', discount: '100' }).success)

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { useAuthStore } from "@/features/auth/auth-store";
+import { isTrialAccount, useAuthStore } from "@/features/auth/auth-store";
 import { isEmptyListResponse, request } from "@/lib/api";
 
 export interface UserRecord {
@@ -79,6 +79,9 @@ export async function fetchUsers(signal?: AbortSignal): Promise<UserRecord[]> {
 }
 
 export async function changeUser(change: UserChange) {
+  if (change.action === "add_user" && isTrialAccount(useAuthStore.getState().session?.account)) {
+    throw new Error("Akun trial tidak dapat membuat pengguna baru selama masa uji.");
+  }
   const photo = change.action !== "status_user" ? change.fields.img : undefined;
   const data = photo ? new FormData() : new URLSearchParams();
   data.set("action", change.action);

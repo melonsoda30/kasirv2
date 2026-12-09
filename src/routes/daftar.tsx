@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Banknote, Check, CreditCard, Eye, EyeOff, QrCode } from "lucide-react";
 import { cn } from "cn";
-import { SelectCombobox } from "@/components/select-combobox";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -71,9 +70,11 @@ const personalFields = [
   },
 ] as const;
 
-const fieldClassName = "rounded-xl border-border bg-transparent font-normal dark:bg-transparent";
+const fieldClassName =
+  "rounded-xl border-border bg-transparent font-normal dark:bg-transparent";
 const controlClassName = cn(fieldClassName, "h-13");
 const invoiceStorageKey = `kasir:registration:${API_BASE_URL}`;
+const trialPlanCode = "KASIR-TRIAL";
 const paymentIcons = {
   cash: Banknote,
   qris: QrCode,
@@ -85,7 +86,9 @@ function RegisterPage() {
   const [invoice, setInvoice] = useState<RegistrationInvoice | null>(() => {
     try {
       const stored = sessionStorage.getItem(invoiceStorageKey);
-      return stored ? registrationInvoiceSchema.safeParse(JSON.parse(stored)).data ?? null : null;
+      return stored
+        ? (registrationInvoiceSchema.safeParse(JSON.parse(stored)).data ?? null)
+        : null;
     } catch {
       return null;
     }
@@ -107,25 +110,34 @@ function RegisterPage() {
       className="page-gutter grid min-h-dvh items-start justify-items-center bg-background pt-[calc(env(safe-area-inset-top)+clamp(1.5rem,7dvh,4rem))] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-foreground"
     >
       <div className="w-full max-w-lg">
-        <header className="mb-5">
-          <h1
-            id="register-title"
-            className="text-[2rem] leading-tight font-bold tracking-tight text-link"
-          >
-            Daftar akun
-          </h1>
-        </header>
         {invoice ? (
-          <RegistrationPayment invoice={invoice} onReset={() => updateInvoice(null)} />
+          <RegistrationPayment
+            invoice={invoice}
+            onReset={() => updateInvoice(null)}
+          />
         ) : (
-          <RegistrationForm onRegistered={updateInvoice} />
+          <>
+            <header className="mb-5">
+              <h1
+                id="register-title"
+                className="text-[2rem] leading-tight font-bold tracking-tight text-link"
+              >
+                Daftar akun
+              </h1>
+            </header>
+            <RegistrationForm onRegistered={updateInvoice} />
+          </>
         )}
       </div>
     </main>
   );
 }
 
-function RegistrationForm({ onRegistered }: { onRegistered: (invoice: RegistrationInvoice) => void }) {
+function RegistrationForm({
+  onRegistered,
+}: {
+  onRegistered: (invoice: RegistrationInvoice) => void;
+}) {
   const [step, setStep] = useState(1);
   const [visible, setVisible] = useState(false);
   const [planCode, setPlanCode] = useState("");
@@ -148,7 +160,21 @@ function RegistrationForm({ onRegistered }: { onRegistered: (invoice: Registrati
     retry: false,
   });
   const pricing = pricingQuery.data;
-  const selectedPlan = pricing?.tiers.find(({ code }) => code === planCode);
+  const trialPlan = pricing?.tiers.find(
+    ({ code, name }) =>
+      /^(kasir-)?trial$/i.test(code) || /^trial$/i.test(name.trim()),
+  );
+  const trial = trialPlan ?? {
+    code: trialPlanCode,
+    name: "Trial",
+    price: undefined,
+  };
+  const paidPlans = (pricing?.tiers ?? []).filter((plan) => plan !== trialPlan);
+  const plans = [trial, ...paidPlans];
+  const selectedPlan =
+    planCode === trialPlanCode
+      ? trial
+      : paidPlans.find(({ code }) => code === planCode);
 
   useEffect(() => {
     if (previousStep.current === step) return;
@@ -162,7 +188,9 @@ function RegistrationForm({ onRegistered }: { onRegistered: (invoice: Registrati
     setVisible(false);
     setError("");
     if (isPersonalStep) {
-      admin.current = readRegistrationAccount(new FormData(event.currentTarget));
+      admin.current = readRegistrationAccount(
+        new FormData(event.currentTarget),
+      );
       setStep(2);
       return;
     }
@@ -176,19 +204,28 @@ function RegistrationForm({ onRegistered }: { onRegistered: (invoice: Registrati
       setStep(3);
       return;
     }
-    if (!admin.current || !store.current || (!selectedPlan && !retryOrderId)) return;
+    if (!admin.current || !store.current || (!selectedPlan && !retryOrderId))
+      return;
 
     submitting.current = true;
     setBusy(true);
     try {
-      onRegistered(await registerStore({
-        ...store.current,
-        admin: admin.current,
-        plan_code: planCode,
-      }, retryOrderId));
+      onRegistered(
+        await registerStore(
+          {
+            ...store.current,
+            admin: admin.current,
+            plan_code: selectedPlan?.code ?? planCode,
+          },
+          retryOrderId,
+        ),
+      );
     } catch (cause) {
-      if (cause instanceof RegistrationError && cause.orderId) setRetryOrderId(cause.orderId);
-      setError(registrationError(cause, "Pendaftaran gagal. Silakan coba lagi."));
+      if (cause instanceof RegistrationError && cause.orderId)
+        setRetryOrderId(cause.orderId);
+      setError(
+        registrationError(cause, "Pendaftaran gagal. Silakan coba lagi."),
+      );
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -208,10 +245,7 @@ function RegistrationForm({ onRegistered }: { onRegistered: (invoice: Registrati
       className="grid gap-4"
     >
       <div className="bento-surface grid gap-4 p-4 sm:p-5">
-        <ol
-          aria-label="Langkah pendaftaran"
-          className="grid grid-cols-3 gap-3"
-        >
+        <ol aria-label="Langkah pendaftaran" className="grid grid-cols-3 gap-3">
           {[1, 2, 3].map((number) => (
             <li
               key={number}
@@ -361,7 +395,6 @@ function RegistrationForm({ onRegistered }: { onRegistered: (invoice: Registrati
             />
           </div>
           <OptionalStoreSettings />
-          <OptionalCashierFields />
         </fieldset>
 
         <fieldset
@@ -381,44 +414,83 @@ function RegistrationForm({ onRegistered }: { onRegistered: (invoice: Registrati
           {isPlanStep && (
             <div className="space-y-2">
               {pricingQuery.isPending && (
-                <p role="status" className="text-sm text-muted-foreground">Memuat paket…</p>
+                <p role="status" className="text-sm text-muted-foreground">
+                  Memuat paket…
+                </p>
               )}
               {pricingQuery.isError && !pricing && (
                 <div className="grid gap-2">
                   <p role="alert" className="text-sm text-destructive">
-                    {registrationError(pricingQuery.error, "Paket pendaftaran gagal dimuat.")}
+                    {registrationError(
+                      pricingQuery.error,
+                      "Paket pendaftaran gagal dimuat.",
+                    )}
                   </p>
-                  <Button type="button" variant="outline" onClick={() => void pricingQuery.refetch()}>Muat ulang paket</Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void pricingQuery.refetch()}
+                  >
+                    Muat ulang paket
+                  </Button>
                 </div>
               )}
-              {pricing && (
-                <>
-                  <SelectCombobox
-                    id="register-plan"
-                    aria-labelledby="register-plan-title"
-                    options={pricing.tiers.map(({ code, name, price }) => ({
-                      value: code,
-                      label: `${name} · ${formatCurrency(price * pricing.accounts_per_registration)}`,
-                    }))}
-                    value={planCode}
-                    onChange={setPlanCode}
-                    placeholder="Pilih paket"
-                    searchable={false}
-                    disabled={busy || !!retryOrderId}
-                    className={controlClassName}
-                  />
-                  <p className="text-sm text-muted-foreground">Total paket mencakup akun admin dan kasir.</p>
-                </>
-              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {plans.map((plan) => {
+                  const { code, name, price } = plan;
+                  const isTrial = plan === trial;
+                  const optionCode = isTrial ? trialPlanCode : code;
+                  const isSelected = plan === selectedPlan;
+
+                  return (
+                    <label
+                      key={optionCode}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm transition-colors hover:bg-muted/60 has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:hover:bg-transparent",
+                        isSelected && "border-primary bg-primary/5",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="plan_code"
+                        value={code}
+                        checked={isSelected}
+                        onChange={() => setPlanCode(optionCode)}
+                        className="mt-0.5 size-4 shrink-0 cursor-inherit accent-primary"
+                      />
+                      <span className="grid min-w-0 gap-1">
+                        <span className="font-semibold">{name}</span>
+                        {price !== undefined && (
+                          <span>
+                            {formatCurrency(price)}
+                            {!isTrial && " per akun"}
+                          </span>
+                        )}
+                        {isTrial && (
+                          <span className="text-muted-foreground">
+                            Hanya bisa membuat 10 transaksi.
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           )}
         </fieldset>
       </div>
 
       <div className="grid gap-3">
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         {retryOrderId && (
-          <p className="text-sm text-muted-foreground">Coba lagi untuk melanjutkan pendaftaran {retryOrderId}.</p>
+          <p className="text-sm text-muted-foreground">
+            Coba lagi untuk melanjutkan pendaftaran {retryOrderId}.
+          </p>
         )}
         <div className="flex gap-2">
           {!isPersonalStep && !retryOrderId && (
@@ -487,8 +559,14 @@ function OptionalStoreSettings() {
         className="min-w-0 space-y-4 pt-2"
       >
         <div className="space-y-2">
-          <label htmlFor="register-branch" className="block text-sm font-medium">
-            Nama cabang awal <span className="font-normal text-muted-foreground">(opsional)</span>
+          <label
+            htmlFor="register-branch"
+            className="block text-sm font-medium"
+          >
+            Nama cabang awal{" "}
+            <span className="font-normal text-muted-foreground">
+              (opsional)
+            </span>
           </label>
           <Input
             id="register-branch"
@@ -521,10 +599,22 @@ function OptionalStoreSettings() {
             />
             Gunakan PPN
           </label>
-          <fieldset id="register-ppn-fields" hidden={!usePpn} disabled={!usePpn}>
+          <fieldset
+            id="register-ppn-fields"
+            hidden={!usePpn}
+            disabled={!usePpn}
+          >
             <label className="grid gap-2 text-sm font-medium">
               Tarif PPN (%)
-              <Input name="ppnRate" type="number" min={0} max={100} step="any" required className={controlClassName} />
+              <Input
+                name="ppnRate"
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                required
+                className={controlClassName}
+              />
             </label>
           </fieldset>
         </div>
@@ -533,76 +623,11 @@ function OptionalStoreSettings() {
   );
 }
 
-function OptionalCashierFields() {
-  const [enabled, setEnabled] = useState(false);
-
-  return (
-    <div className="space-y-3">
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-        <Checkbox
-          name="addCashier"
-          value="true"
-          checked={enabled}
-          onChange={(event) => setEnabled(event.target.checked)}
-          aria-controls="register-cashier-fields"
-        />
-        <span>
-          Tambahkan akun kasir{" "}
-          <span className="font-normal text-muted-foreground">(opsional)</span>
-        </span>
-      </label>
-      <fieldset
-        id="register-cashier-fields"
-        hidden={!enabled}
-        disabled={!enabled}
-        className="min-w-0 space-y-3"
-      >
-        <legend className="sr-only">Data akun kasir</legend>
-        <label className="grid gap-2 text-sm font-medium">
-          Nama lengkap kasir
-          <Input name="cashier.fullname" autoCapitalize="words" maxLength={255} pattern=".*\S.*" required className={controlClassName} />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Username kasir
-          <Input
-            name="cashier.username"
-            autoCapitalize="none"
-            spellCheck={false}
-            pattern="[A-Za-z0-9._\-]{3,50}"
-            maxLength={50}
-            required
-            className={controlClassName}
-          />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Email kasir
-          <Input name="cashier.email" type="email" maxLength={255} required className={controlClassName} />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Nomor HP kasir
-          <Input name="cashier.phone" type="tel" maxLength={50} pattern=".*\S.*" required className={controlClassName} />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Password kasir
-          <Input
-            name="cashier.password"
-            type="password"
-            autoComplete="new-password"
-            aria-describedby="register-cashier-password-hint"
-            minLength={8}
-            required
-            className={controlClassName}
-          />
-        </label>
-        <p id="register-cashier-password-hint" className="text-sm text-muted-foreground">
-          Minimal 8 karakter.
-        </p>
-      </fieldset>
-    </div>
-  );
-}
-
-function RegistrationPaymentMethod({ method, label, disabled }: {
+function RegistrationPaymentMethod({
+  method,
+  label,
+  disabled,
+}: {
   method: keyof typeof paymentIcons;
   label: string;
   disabled: boolean;
@@ -621,7 +646,9 @@ function RegistrationPaymentMethod({ method, label, disabled }: {
         variant="outline"
         className={cn(
           "w-full justify-start gap-3 rounded-xl bg-transparent px-3 py-2 text-left whitespace-normal aria-pressed:font-semibold dark:bg-transparent",
-          enabled ? "border-primary/30 dark:border-primary/25" : "border-border/80 dark:border-border/80",
+          enabled
+            ? "border-primary/30 dark:border-primary/25"
+            : "border-border/80 dark:border-border/80",
         )}
         aria-pressed={enabled}
         aria-controls={hasFee ? fieldsId : undefined}
@@ -630,7 +657,9 @@ function RegistrationPaymentMethod({ method, label, disabled }: {
       >
         <Icon aria-hidden="true" />
         <span className="min-w-0 flex-1">{label}</span>
-        {enabled && <Check className="text-muted-foreground" aria-hidden="true" />}
+        {enabled && (
+          <Check className="text-muted-foreground" aria-hidden="true" />
+        )}
       </Button>
       {enabled && <input type="hidden" name="paymentMethods" value={method} />}
       {hasFee && (

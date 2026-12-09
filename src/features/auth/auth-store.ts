@@ -6,6 +6,27 @@ export interface Branch {
   address?: string | null
 }
 
+export interface AccountLicense {
+  status: string
+  status_label: string
+  is_active: boolean
+  read_only: boolean
+  expiring_soon: boolean
+  expires_at: string | null
+  days_left: number
+  warn_days: number
+  has_license: boolean
+  plan_code?: string
+  plan_name?: string
+  trial: {
+    is_trial: boolean
+    limit: number
+    used: number
+    left: number
+    limit_reached: boolean
+  }
+}
+
 export interface Account {
   account_img: string
   account_img_version?: number
@@ -17,6 +38,7 @@ export interface Account {
   account_id: string
   account_level?: string
   account_role?: string
+  license?: Partial<Omit<AccountLicense, 'trial'>> & Pick<AccountLicense, 'trial'>
   store?: {
     id: string; name: string; city: string; address: string; all_branches: boolean
     branch_id?: string
@@ -26,6 +48,15 @@ export interface Account {
   event_level: string
   event_location: string
   event_shift: string
+}
+
+export function isTrialAccount(account: Account | undefined) {
+  return account?.license?.trial?.is_trial === true
+}
+
+export function hasReachedTrialLimit(account: Pick<Account, 'license'> | undefined) {
+  const trial = account?.license?.trial
+  return trial?.is_trial === true && (trial.left === 0 || trial.limit_reached === true)
 }
 
 export function getAccountBranches(store: Account['store']): Branch[] {
@@ -106,6 +137,10 @@ export function getSuggestedAdminBranch(account: Account) {
 
 const key = 'kasirv2.auth'
 
+export function renewalStorageKey(account: Pick<Account, 'event_id' | 'account_id'>) {
+  return JSON.stringify(['kasirv2.renewal', account.event_id, account.account_id])
+}
+
 export function hasValidRefreshToken(session: AuthSession) {
   return typeof session.refresh?.token === 'string' && !!session.refresh.token && session.refresh.expiresAt > Date.now()
 }
@@ -136,6 +171,8 @@ function readSession(): AuthSession | null {
 export const useAuthStore = create<{
   session: AuthSession | null
   sessionVersion: number
+  showTrialLimitAfterLogin: boolean
+  dismissTrialLimitAfterLogin: () => void
   setSession: (session: AuthSession) => void
   setAdminBranch: (branchId: string) => boolean
   setCashierBranch: (branchId?: string) => boolean
@@ -145,6 +182,8 @@ export const useAuthStore = create<{
 }>((set, get) => ({
   session: readSession(),
   sessionVersion: 0,
+  showTrialLimitAfterLogin: false,
+  dismissTrialLimitAfterLogin: () => set({ showTrialLimitAfterLogin: false }),
   updateAccount: (account) => {
     const current = get().session
     if (!current) return
@@ -156,7 +195,11 @@ export const useAuthStore = create<{
     // Storage must succeed before treating login as complete.
     sessionStorage.removeItem(key)
     localStorage.setItem(key, JSON.stringify(session))
-    set(({ sessionVersion }) => ({ session, sessionVersion: sessionVersion + 1 }))
+    set(({ sessionVersion }) => ({
+      session,
+      sessionVersion: sessionVersion + 1,
+      showTrialLimitAfterLogin: hasReachedTrialLimit(session.account),
+    }))
   },
   setAdminBranch: (branchId) => {
     const current = get().session
@@ -185,10 +228,22 @@ export const useAuthStore = create<{
     if (!current || current.token !== previousToken) return false
     const session = { ...current, ...tokens, account: account ?? current.account }
     if (account) {
-      if (account.account_img === current.account.account_img && current.account.account_img_version !== undefined) {
-        session.account = { ...account, account_img_version: current.account.account_img_version }
-      }
       const sameStore = (account.store?.id ?? account.event_id) === (current.account.store?.id ?? current.account.event_id)
+      const previousLicense = current.account.license
+      const nextLicense = account.license
+      if (sameStore && previousLicense) {
+        if (!nextLicense) session.account = { ...account, license: previousLicense }
+        if (nextLicense?.expires_at && nextLicense.expires_at === previousLicense.expires_at &&
+            previousLicense.plan_code && !nextLicense.plan_code && !nextLicense.trial?.is_trial) {
+          session.account = {
+            ...account,
+            license: { ...nextLicense, plan_code: previousLicense.plan_code, plan_name: nextLicense.plan_name ?? previousLicense.plan_name },
+          }
+        }
+      }
+      if (account.account_img === current.account.account_img && current.account.account_img_version !== undefined) {
+        session.account = { ...session.account, account_img_version: current.account.account_img_version }
+      }
       if (!sameStore || !isAdminAccount(account) || !getAdminBranches(account).some(({ id }) => id === session.adminBranchId)) {
         delete session.adminBranchId
       }
@@ -199,10 +254,14 @@ export const useAuthStore = create<{
     return true
   },
   clearSession: () => {
+    const account = get().session?.account
+    if (account) {
+      try { sessionStorage.removeItem(renewalStorageKey(account)) } catch { /* Still clear the in-memory session. */ }
+    }
     for (const storage of [localStorage, sessionStorage]) {
       try { storage.removeItem(key) } catch { /* Still clear the in-memory session. */ }
     }
-    set(({ sessionVersion }) => ({ session: null, sessionVersion: sessionVersion + 1 }))
+    set(({ sessionVersion }) => ({ session: null, sessionVersion: sessionVersion + 1, showTrialLimitAfterLogin: false }))
   },
 }))
 

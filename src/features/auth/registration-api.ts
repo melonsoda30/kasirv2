@@ -6,11 +6,15 @@ import { request } from "@/lib/api";
 const registrationUrl = "/registration.php";
 
 const pricingSchema = z.object({
-  tiers: z.array(z.object({
-    code: z.string().min(1),
-    name: z.string().min(1),
-    price: z.number().nonnegative(),
-  })).min(1),
+  tiers: z
+    .array(
+      z.object({
+        code: z.string().min(1),
+        name: z.string().min(1),
+        price: z.number().nonnegative(),
+      }),
+    )
+    .min(1),
   accounts_per_registration: z.number().int().positive(),
 });
 
@@ -44,7 +48,11 @@ type RegistrationStatus = {
 type RegistrationResponse<T> = { status?: string; msg?: string; data?: T };
 
 export async function fetchRegistrationPricing(signal?: AbortSignal) {
-  const response = await request<{ status?: string; msg?: string; payload?: unknown }>({
+  const response = await request<{
+    status?: string;
+    msg?: string;
+    payload?: unknown;
+  }>({
     url: registrationUrl,
     params: { action: "pricing" },
     signal,
@@ -61,43 +69,55 @@ function field(form: FormData, name: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function readRegistrationAccount(form: FormData, prefix = "") {
+export function readRegistrationAccount(form: FormData) {
   return {
-    fullname: field(form, prefix + "fullname"),
-    username: field(form, prefix + "username"),
-    email: field(form, prefix + "email"),
-    phone: field(form, prefix + "phone"),
-    password: String(form.get(prefix + "password") ?? ""),
+    fullname: field(form, "fullname"),
+    username: field(form, "username"),
+    email: field(form, "email"),
+    phone: field(form, "phone"),
+    password: String(form.get("password") ?? ""),
   };
 }
 
 export function readRegistrationStore(form: FormData) {
-  const store = { name: field(form, "storeName"), address: field(form, "storeAddress") };
+  const store = {
+    name: field(form, "storeName"),
+    address: field(form, "storeAddress"),
+  };
   const branchName = field(form, "branchName");
   const methods = form.getAll("paymentMethods");
-  const payment = paymentTypes.filter(({ value }) => methods.includes(value)).map(({ value, label }) => {
-    const prefix = `payments.${value}.`;
-    const fee = Number(field(form, prefix + "fee"));
-    return {
-      code: value,
-      title: label,
-      type: value,
-      fee,
-      fee_type: field(form, prefix + "fee_type") === "percent" ? "percent" : "flat",
-      fee_bearer: field(form, prefix + "fee_bearer") === "customer" ? "customer" : "store",
-      fee_active: fee > 0,
-      is_active: true,
-    };
-  });
+  const payment = paymentTypes
+    .filter(({ value }) => methods.includes(value))
+    .map(({ value, label }) => {
+      const prefix = `payments.${value}.`;
+      const fee = Number(field(form, prefix + "fee"));
+      return {
+        code: value,
+        title: label,
+        type: value,
+        fee,
+        fee_type:
+          field(form, prefix + "fee_type") === "percent" ? "percent" : "flat",
+        fee_bearer:
+          field(form, prefix + "fee_bearer") === "customer"
+            ? "customer"
+            : "store",
+        fee_active: fee > 0,
+        is_active: true,
+      };
+    });
   const ppnEnabled = form.has("usePpn");
   return {
     store,
-    branch: branchName ? { name: branchName, address: store.address } : undefined,
-    setting: form.has("configureStore") ? {
-      ppn: { value: Number(field(form, "ppnRate")), is_active: ppnEnabled },
-      payment: payment.length ? payment : undefined,
-    } : undefined,
-    cashier: form.has("addCashier") ? readRegistrationAccount(form, "cashier.") : undefined,
+    branch: branchName
+      ? { name: branchName, address: store.address }
+      : undefined,
+    setting: form.has("configureStore")
+      ? {
+          ppn: { value: Number(field(form, "ppnRate")), is_active: ppnEnabled },
+          payment: payment.length ? payment : undefined,
+        }
+      : undefined,
   };
 }
 
@@ -106,25 +126,38 @@ type RegistrationPayload = ReturnType<typeof readRegistrationStore> & {
   plan_code: string;
 };
 
-export async function registerStore(payload: RegistrationPayload, orderId?: string) {
+export async function registerStore(
+  payload: RegistrationPayload,
+  orderId?: string,
+) {
   try {
     const response = await request<RegistrationResponse<unknown>>({
       url: registrationUrl,
       method: "POST",
       params: { action: "register" },
+      // data: toFormData({ ...payload, order_id: orderId }, new FormData()),
       data: { ...payload, order_id: orderId },
     });
     const invoice = registrationInvoiceSchema.safeParse(response?.data);
     if (response?.status !== "success" || !invoice.success) {
-      throw new Error(response?.msg || "Server belum memberikan invoice pendaftaran.");
+      throw new Error(
+        response?.msg || "Server belum memberikan invoice pendaftaran.",
+      );
     }
     return invoice.data;
   } catch (error) {
-    const retryId: unknown = isAxiosError(error) && error.response?.status === 503
-      ? error.response.data?.data?.order_id
-      : undefined;
-    const message = registrationError(error, "Pendaftaran gagal. Silakan coba lagi.");
-    throw new RegistrationError(message, typeof retryId === "string" ? retryId : undefined);
+    const retryId: unknown =
+      isAxiosError(error) && error.response?.status === 503
+        ? error.response.data?.data?.order_id
+        : undefined;
+    const message = registrationError(
+      error,
+      "Pendaftaran gagal. Silakan coba lagi.",
+    );
+    throw new RegistrationError(
+      message,
+      typeof retryId === "string" ? retryId : undefined,
+    );
   }
 }
 

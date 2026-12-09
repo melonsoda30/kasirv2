@@ -1,10 +1,10 @@
-import type { Account, AuthSession } from "./auth-store";
+import type { Account, AccountLicense, AuthSession } from "./auth-store";
 
 export interface SessionTokenResponse {
   token?: string;
   expired?: number;
-  access?: { token: string; expires_in: number; session_id: string };
-  refresh?: { token: string; expires_in: number };
+  access?: { token: string; type?: string; expires_at?: string; expires_in: number; session_id: string };
+  refresh?: { token: string; expires_at?: string; expires_in: number };
 }
 
 export function readSessionTokens(payload: SessionTokenResponse): Omit<AuthSession, "account" | "adminBranchId" | "cashierBranchId"> {
@@ -42,6 +42,7 @@ export interface AuthSessionResponse {
       id: string; img: string; username: string; fullname: string; email: string;
       phone: string; address: string; level: string; level_slug: string; role: string;
     };
+    license?: AccountLicense;
     store: NonNullable<Account["store"]>;
   };
 }
@@ -54,7 +55,7 @@ export function readAuthSession(response: AuthSessionResponse, fallback: string)
       typeof payload.store?.id !== "string" || !payload.store.id) {
     throw new Error(response?.msg || response?.message || fallback);
   }
-  const { user, store } = payload;
+  const { user, license, store } = payload;
   const account: Account = {
     account_id: user.id, account_img: user.img || "", account_username: user.username,
     account_fullname: user.fullname || "", account_email: user.email || "",
@@ -62,6 +63,7 @@ export function readAuthSession(response: AuthSessionResponse, fallback: string)
     account_level: user.level, account_role: user.role,
     event_id: store.id, event_location: store.name, event_level: user.level_slug,
     event_shift: "", store,
+    ...(license === undefined ? {} : { license }),
   };
   return { account, ...readSessionTokens(payload) };
 }
