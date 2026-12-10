@@ -38,10 +38,12 @@ export function SalesSummaryCards({
   sales,
   summary: apiSummary,
   hideCancelled = false,
+  hppEnabled,
 }: {
   sales: readonly Sale[];
   summary?: SalesSummary;
   hideCancelled?: boolean;
+  hppEnabled: boolean;
 }) {
   const metricsId = useId();
   const metricsRef = useRef<HTMLDivElement>(null);
@@ -191,7 +193,7 @@ export function SalesSummaryCards({
               <p className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums">
                 {formatCurrency(summary.total)}
               </p>
-              {renderFlipButton("HPP", !showHpp)}
+              {hppEnabled && renderFlipButton("HPP", !showHpp)}
             </div>
             {methods.length > 0 && (
               <Collapsible.Panel className="data-closed:hidden">
@@ -245,7 +247,7 @@ export function SalesSummaryCards({
               </Collapsible.Panel>
             )}
           </div>
-          <div
+          {hppEnabled && <div
             inert={!showHpp}
             className="bento-surface col-start-1 row-start-1 flex rotate-y-180 flex-col justify-between gap-3 p-4 backface-hidden sm:p-5"
           >
@@ -259,7 +261,7 @@ export function SalesSummaryCards({
               </p>
               {renderFlipButton("Penjualan", showHpp)}
             </div>
-          </div>
+          </div>}
         </div>
       </Collapsible.Root>
       <div className="flex min-w-0 flex-col">

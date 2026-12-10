@@ -1,5 +1,6 @@
 ﻿import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ export function SettingCard({
   summary,
   preview,
   actions,
+  trigger,
   onSave,
   children,
   editOnActivate = false,
@@ -30,6 +32,7 @@ export function SettingCard({
   summary?: string;
   preview?: ReactNode;
   actions?: ReactNode;
+  trigger?: ReactElement;
   onSave: (active: boolean, values?: FormData) => Promise<void>;
   children?: ReactNode;
   editOnActivate?: boolean;
@@ -72,7 +75,8 @@ export function SettingCard({
 
   return (
     <Drawer open={open} onOpenChange={changeOpen}>
-      <div className={cn((preview || actions) && "bento-surface overflow-hidden")}>
+      {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
+      {!trigger && <div className={cn((preview || actions) && "bento-surface overflow-hidden")}>
         <div className={cn(actions && "flex items-center", preview && "border-b")}>
           <DrawerTrigger asChild>
             <button
@@ -95,7 +99,7 @@ export function SettingCard({
           {actions && <div className="shrink-0 pr-3">{actions}</div>}
         </div>
         {preview}
-      </div>
+      </div>}
       <DrawerContent aria-describedby={undefined}>
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>

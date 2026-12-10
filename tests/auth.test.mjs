@@ -62,6 +62,8 @@ const subscriptionLicense = {
   trial: { is_trial: false, limit: 0, used: 0, left: 0, limit_reached: false },
 }
 
+const monthlyPlan = { code: 'KASIR-1M', name: '1 Bulan', duration_months: 1, is_trial: false }
+
 test('login sends the remember preference to the API and uses access tokens for protected requests', async () => {
   assert.equal(getAuthSession(), null)
   let sent
@@ -130,10 +132,12 @@ test('login sends the remember preference to the API and uses access tokens for 
   assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, trialLicense)
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-access-token')
-  response.data.license = subscriptionLicense
+  response.data.license = { ...subscriptionLicense, plan: monthlyPlan }
   const subscribedSession = await login('tester', 'test-password', true)
   useAuthStore.getState().setSession(subscribedSession)
-  assert.deepEqual(getAuthSession().account.license, subscriptionLicense)
+  assert.deepEqual(getAuthSession().account.license, {
+    ...subscriptionLicense, plan_code: monthlyPlan.code, plan_name: monthlyPlan.name,
+  })
   assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, false)
   await login('tester', 'test-password')
   assert.equal(sent.headers.get('Authorization'), undefined)
@@ -163,7 +167,7 @@ test('login sends the remember preference to the API and uses access tokens for 
 
 test('admin renewal reuses the server invoice and confirms a new license period', async () => {
   const { Route } = await import('../src/routes/langganan.tsx')
-  const { confirmedRenewal, createRenewal, fetchRenewalStatus } = await import('../src/features/auth/subscription-api.ts')
+  const { confirmedRenewal, createRenewal, fetchRenewalStatus, pendingRenewalSchema } = await import('../src/features/auth/subscription-api.ts')
   const account = { account_id: '2', account_username: 'admin', account_role: 'admin' }
   const session = { account, token: 'test-token', expiresAt: Date.now() + 60_000 }
   const invoice = {
@@ -192,14 +196,21 @@ test('admin renewal reuses the server invoice and confirms a new license period'
     await createRenewal('KASIR-12')
     assert.equal(sent.data.get('plan_code'), 'KASIR-12')
 
+    data = { ...invoice, account_count: 0, period_end: '' }
+    const reused = await createRenewal()
+    assert.deepEqual(reused, data)
+    const pendingReuse = pendingRenewalSchema.parse({ invoice: reused, previousExpiry: '2026-12-03' })
     const pending = { invoice, previousExpiry: '2026-12-03' }
     data = { license: { status: 'active', status_label: 'Aktif', expires_at: '2026-12-03' } }
     assert.equal(confirmedRenewal(pending, await fetchRenewalStatus()), undefined)
+    assert.equal(confirmedRenewal(pendingReuse, data), undefined)
+    assert.equal(confirmedRenewal({ invoice: reused }, data), undefined)
     assert.equal(sent.method, 'get')
     assert.deepEqual(sent.params, { action: 'renew_status' })
     assert.equal(sent.headers.get('Authorization'), 'Bearer test-token')
     data.license.expires_at = invoice.period_end
     assert.deepEqual(confirmedRenewal(pending, await fetchRenewalStatus()), data.license)
+    assert.deepEqual(confirmedRenewal(pendingReuse, data), data.license)
     const { renewalStorageKey } = await import('../src/features/auth/auth-store.ts')
     const invoiceKey = renewalStorageKey(account)
     sessionStorage.setItem(invoiceKey, JSON.stringify(pending))
@@ -301,7 +312,7 @@ test('session refresh rotates once for concurrent 401s and replays requests with
     assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')), rotated)
     assert.equal(sessionStorage.getItem('kasirv2.auth'), null)
 
-    payload.data.license = subscriptionLicense
+    payload.data.license = { ...subscriptionLicense, plan: monthlyPlan }
     useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })
     assert.ok(getAuthSession(), 'expired access can be restored with a valid refresh token')
     attempts.length = 0
@@ -309,7 +320,9 @@ test('session refresh rotates once for concurrent 401s and replays requests with
     assert.equal(rotations, 2)
     assert.deepEqual(attempts, [['/first', 'Bearer new-access']])
     assert.equal(JSON.parse(localStorage.getItem('kasirv2.auth')).refresh.token, 'new-refresh')
-    assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, subscriptionLicense)
+    assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, {
+      ...subscriptionLicense, plan_code: monthlyPlan.code, plan_name: monthlyPlan.name,
+    })
     assert.equal(useAuthStore.getState().showTrialLimitAfterLogin, false)
 
     useAuthStore.getState().setSession({ ...session, expiresAt: Date.now() - 1 })

@@ -50,6 +50,21 @@ export interface Account {
   event_shift: string
 }
 
+export type SessionLicense = NonNullable<Account['license']> & {
+  plan?: { code: string; name: string; duration_months: number; is_trial: boolean } | null
+  license_key?: string | null
+  payment_url?: string | null
+}
+
+export function normalizeSessionLicense({ plan, ...license }: SessionLicense): NonNullable<Account['license']> {
+  if (!plan) return license
+  return {
+    ...license,
+    plan_code: plan.code || license.plan_code,
+    plan_name: plan.name || license.plan_name,
+  }
+}
+
 export function isTrialAccount(account: Account | undefined) {
   return account?.license?.trial?.is_trial === true
 }
@@ -154,10 +169,12 @@ function readSession(): AuthSession | null {
     for (const storage of [localStorage, sessionStorage]) {
       const raw = storage.getItem(key)
       if (!raw) continue
-      let session: AuthSession | null = null
+      let session: (Omit<AuthSession, 'account'> & { account: Omit<Account, 'license'> & { license?: SessionLicense } }) | null = null
       try { session = JSON.parse(raw) } catch { /* Discard invalid stored data. */ }
       if (typeof session?.token === 'string' && session.token && typeof session.expiresAt === 'number' &&
           typeof session.account?.account_username === 'string' && isSessionValid(session)) {
+        const license = session.account.license
+        if (license && 'plan' in license) session.account.license = normalizeSessionLicense(license)
         if (storage === sessionStorage) localStorage.setItem(key, JSON.stringify(session))
         try { sessionStorage.removeItem(key) } catch { /* The session is already persistent. */ }
         return session

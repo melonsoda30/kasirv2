@@ -27,7 +27,7 @@ export const Route = createFileRoute("/settings_/shift")({
 
 function ShiftSettingsPage() {
   return (
-    <StoreSettingsPage title="Shift">
+    <StoreSettingsPage title="Shift" allowEmptySettings>
       {(settings, update) => <ShiftSettings settings={settings} update={update} />}
     </StoreSettingsPage>
   );
@@ -66,23 +66,33 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
     });
   }
 
-  if (!usesShifts) {
-    if (!workShifts.length) {
-      return <p className="text-sm text-muted-foreground">Belum ada jadwal shift.</p>;
-    }
-
-    return (
-      <ActivateShiftCard
-        shifts={workShifts}
-        onSave={(code, values) => saveShift(code, true, values)}
-      />
-    );
-  }
-
   return (
     <div className="space-y-3">
-      {noShift && <NoShiftCard onSave={() => saveShift(noShift.code, true)} />}
-      {workShifts.map((item) => (
+      <section className="bento-surface flex flex-col items-start gap-3 p-4">
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold">
+            {usesShifts ? "Mode Shift Aktif" : "Mode Shift Nonaktif"}
+          </h2>
+          {usesShifts && (
+            <p className="text-sm text-muted-foreground">
+              Saat ini toko menggunakan mode shift. Jika beralih ke Tanpa Shift, kasir bisa menerima transaksi tanpa membuka shift.
+            </p>
+          )}
+          {!usesShifts && workShifts.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Saat ini toko menggunakan mode Tanpa Shift. Jika beralih ke Mode Shift, kasir harus membuka shift sebelum memulai transaksi.
+            </p>
+          )}
+          {!usesShifts && workShifts.length === 0 && (
+            <p className="text-sm text-muted-foreground">Belum ada jadwal shift.</p>
+          )}
+        </div>
+        {usesShifts && noShift && <NoShiftDrawer onSave={() => saveShift(noShift.code, true)} />}
+        {!usesShifts && workShifts.length > 0 && (
+          <ActivateShiftDrawer shifts={workShifts} onSave={(code, values) => saveShift(code, true, values)} />
+        )}
+      </section>
+      {usesShifts && workShifts.map((item) => (
         <SettingCard
           key={item.code}
           title={item.title}
@@ -94,16 +104,18 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
           <ShiftScheduleFields shift={item} />
         </SettingCard>
       ))}
-      <CashToleranceForm
-        key={cash_tolerance ?? 0}
-        amount={cash_tolerance ?? 0}
-        onSave={(value) => update(() => ({ cash_tolerance: value }))}
-      />
+      {usesShifts && (
+        <CashToleranceForm
+          key={cash_tolerance ?? 0}
+          amount={cash_tolerance ?? 0}
+          onSave={(value) => update(() => ({ cash_tolerance: value }))}
+        />
+      )}
     </div>
   );
 }
 
-function NoShiftCard({ onSave }: { onSave: () => Promise<void> }) {
+function NoShiftDrawer({ onSave }: { onSave: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -121,42 +133,34 @@ function NoShiftCard({ onSave }: { onSave: () => Promise<void> }) {
   }
 
   return (
-    <section className="bento-surface flex flex-wrap items-center justify-between gap-3 p-4">
-      <div className="space-y-1">
-        <h2 className="text-sm font-semibold">Mode Shift Aktif</h2>
-        <p className="text-sm text-muted-foreground">
-          Saat ini toko menggunakan mode shift. Jika beralih ke Tanpa Shift, kasir bisa menerima transaksi tanpa membuka shift.
-        </p>
-      </div>
-      <Drawer
-        open={open}
-        onOpenChange={(nextOpen) => {
-          if (!pending) setOpen(nextOpen);
-        }}
-      >
-        <DrawerTrigger asChild>
-          <Button size="sm" variant="outline">Ganti ke Tanpa Shift</Button>
-        </DrawerTrigger>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>Ganti ke Tanpa Shift?</DrawerTitle>
-            <DrawerDescription>Semua shift kerja akan dinonaktifkan.</DrawerDescription>
-          </DrawerHeader>
-          <DrawerFooter actions>
-            <DrawerClose asChild>
-              <Button type="button" variant="outline" disabled={pending}>Batal</Button>
-            </DrawerClose>
-            <Button type="button" loading={pending} onClick={() => void activate()}>
-              Ganti ke Tanpa Shift
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-    </section>
+    <Drawer
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!pending) setOpen(nextOpen);
+      }}
+    >
+      <DrawerTrigger asChild>
+        <Button size="sm" variant="outline">Ganti ke Tanpa Shift</Button>
+      </DrawerTrigger>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Ganti ke Tanpa Shift?</DrawerTitle>
+          <DrawerDescription>Semua shift kerja akan dinonaktifkan.</DrawerDescription>
+        </DrawerHeader>
+        <DrawerFooter actions>
+          <DrawerClose asChild>
+            <Button type="button" variant="outline" disabled={pending}>Batal</Button>
+          </DrawerClose>
+          <Button type="button" loading={pending} onClick={() => void activate()}>
+            Ganti ke Tanpa Shift
+          </Button>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
-function ActivateShiftCard({
+function ActivateShiftDrawer({
   shifts,
   onSave,
 }: {
@@ -170,6 +174,7 @@ function ActivateShiftCard({
   return (
     <SettingCard
       title="Shift Kerja"
+      trigger={<Button type="button" size="sm" variant="outline">Aktifkan Shift</Button>}
       active={false}
       editOnActivate
       saveDisabled={!selected}

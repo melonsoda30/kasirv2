@@ -11,8 +11,8 @@ const renewalInvoiceSchema = z.object({
   amount: z.number().nonnegative(),
   amount_text: z.string().min(1),
   duration_months: z.number().int().positive(),
-  account_count: z.number().int().positive(),
-  period_end: periodDate,
+  account_count: z.number().int().nonnegative(),
+  period_end: z.union([periodDate, z.literal("")]),
   expires_at: z.string().nullish(),
   manual: z.boolean(),
   message: z.string().nullish(),
@@ -83,6 +83,7 @@ export function confirmedRenewal(pending: PendingRenewal | undefined, status: Re
   const expiry = license.expires_at.slice(0, 10);
   const periodEnd = pending.invoice.period_end.slice(0, 10);
   const previousExpiry = pending.previousExpiry?.slice(0, 10);
-  if (expiry < periodEnd || (previousExpiry && expiry <= previousExpiry)) return;
+  if (!periodEnd && !previousExpiry) return;
+  if ((periodEnd && expiry < periodEnd) || (previousExpiry && expiry <= previousExpiry)) return;
   return { ...license, expires_at: expiry };
 }

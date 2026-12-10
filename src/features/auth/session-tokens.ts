@@ -1,4 +1,4 @@
-import type { Account, AccountLicense, AuthSession } from "./auth-store";
+import { normalizeSessionLicense, type Account, type AuthSession, type SessionLicense } from "./auth-store";
 
 export interface SessionTokenResponse {
   token?: string;
@@ -42,7 +42,7 @@ export interface AuthSessionResponse {
       id: string; img: string; username: string; fullname: string; email: string;
       phone: string; address: string; level: string; level_slug: string; role: string;
     };
-    license?: AccountLicense;
+    license?: SessionLicense | null;
     store: NonNullable<Account["store"]>;
   };
 }
@@ -63,7 +63,7 @@ export function readAuthSession(response: AuthSessionResponse, fallback: string)
     account_level: user.level, account_role: user.role,
     event_id: store.id, event_location: store.name, event_level: user.level_slug,
     event_shift: "", store,
-    ...(license === undefined ? {} : { license }),
+    ...(license == null ? {} : { license: normalizeSessionLicense(license) }),
   };
   return { account, ...readSessionTokens(payload) };
 }

@@ -12,6 +12,7 @@ export type StoreSettings = {
   shift_mode?: "none" | "shift";
   cash_tolerance?: number;
   ppn: { value: number; is_active: boolean };
+  hpp?: { is_active: boolean };
   payment: (SettingItem & {
     type: string;
     fee: number;

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Tabs } from "@base-ui/react";
 import type { PaymentMethod } from "@/features/orders/payment-methods";
 import type { Product } from "@/features/products/sample-products";
+import { useStoreSettings } from "@/features/settings/store-settings-query";
 import { SalesEmptyState } from "./sales-empty-state";
 import { SalesReportDrawer } from "./sales-report-drawer";
 import { SalesSummaryCards } from "./sales-summary-cards";
@@ -31,11 +32,15 @@ export function SalesResults({
   hasQuery: boolean;
   onReset: () => void;
 }) {
+  const { query } = useStoreSettings();
+  const hppEnabled = query.data?.hpp?.is_active ?? true;
   const summaryCards = (
     <SalesSummaryCards
+      key={String(hppEnabled)}
       sales={sales}
       summary={summary}
       hideCancelled={!userScoped}
+      hppEnabled={hppEnabled}
     />
   );
   const transactions = (

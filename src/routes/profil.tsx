@@ -58,6 +58,7 @@ import { demoResetEnabled } from "@/features/profile/demo-reset-api";
 import { DemoResetButton } from "@/features/profile/demo-reset-button";
 import { refreshProfile } from "@/features/profile/profile-api";
 import { profileImageUrl } from "@/features/profile/profile-image";
+import { HppSetting } from "@/features/settings/hpp-setting";
 import { clearStoreCache } from "@/features/settings/store-settings-query";
 import { logoutSession } from "@/lib/api";
 import { formatDate } from "@/lib/date";
@@ -355,6 +356,7 @@ function ProfilePage() {
                     </Link>
                   </li>
                 ))}
+              {adminMode && <li><HppSetting className={menuRowClass} /></li>}
               {adminMode && clearCacheRow}
             </ul>
           </section>

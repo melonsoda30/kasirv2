@@ -99,10 +99,7 @@ export function SubscriptionPage({
   const currentChoice = currentCode || "";
   const selectedCode = planCode ?? (isTrial ? plans[0]?.code : currentChoice);
   const selectedPlan = plans.find(({ code }) => code === selectedCode);
-  const canPay = changingActivePlan
-    ? !!currentCode && !!selectedPlan && selectedCode !== currentCode
-    : selectedCode !== undefined &&
-      (selectedCode === currentChoice || !!selectedPlan);
+  const canPay = (!isTrial && selectedCode === currentChoice) || !!selectedPlan;
   const statusQuery = useQuery({
     queryKey: [
       "renew-status",
@@ -114,6 +111,7 @@ export function SubscriptionPage({
     enabled: !!invoice,
     refetchInterval: (query) =>
       confirmedRenewal(invoice, query.state.data) ? false : 5_000,
+    refetchIntervalInBackground: true,
     retry: false,
     gcTime: 0,
   });
@@ -249,9 +247,7 @@ export function SubscriptionPage({
     }
   }
 
-  let actionLabel = "Perbarui";
-  if (changingActivePlan) actionLabel = "Ganti paket";
-  if (isTrial) actionLabel = "Berlangganan";
+  const actionLabel = isTrial ? "Berlangganan" : "Perbarui";
   let dialogTitle = actionLabel;
   if (billing)
     dialogTitle = renewed ? "Pembayaran selesai" : "Tagihan langganan";
@@ -337,7 +333,7 @@ export function SubscriptionPage({
                   onClick={() => setShowPlans(true)}
                   disabled={busy}
                 >
-                  Ganti paket
+                  Perbarui
                 </Button>
               )}
               {chooseFromCatalog && pricingQuery.isPending && (
@@ -368,9 +364,6 @@ export function SubscriptionPage({
                     Belum ada paket berlangganan yang tersedia.
                   </p>
                 )}
-              {/* {changingActivePlan && !currentCode && (
-                <p className="text-muted-foreground">Kode paket saat ini belum tersedia. Pilihan paket dapat ditagihkan setelah kode paket dikonfirmasi.</p>
-              )} */}
               {error && (
                 <p role="alert" className="text-destructive">
                   {error}
@@ -387,10 +380,12 @@ export function SubscriptionPage({
                     {billing.amount_text}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-muted-foreground">Jumlah akun</dt>
-                  <dd className="font-medium">{billing.account_count} akun</dd>
-                </div>
+                {billing.account_count > 0 && (
+                  <div>
+                    <dt className="text-muted-foreground">Jumlah akun</dt>
+                    <dd className="font-medium">{billing.account_count} akun</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-muted-foreground">Durasi</dt>
                   <dd className="font-medium">
@@ -465,7 +460,7 @@ export function SubscriptionPage({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Bayar invoice <ExternalLink aria-hidden="true" />
+                      Bayar <ExternalLink aria-hidden="true" />
                     </a>
                   </Button>
                 )}
