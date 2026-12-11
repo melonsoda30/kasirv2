@@ -7,7 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, useState } from 'react';
-import { getAdminBranch, getAuthSession, isAdminAccount, isAdminMode, isCashierEventLevel, isTrialAccount, useAuthStore } from '@/features/auth/auth-store';
+import { getAdminBranch, getAuthSession, hasTrialEnded, isAdminAccount, isAdminMode, isCashierEventLevel, isTrialAccount, useAuthStore } from '@/features/auth/auth-store';
 import { AdminBranchSelection } from '@/features/auth/admin-branch-drawer';
 import { TrialDialog } from '@/features/auth/trial-dialog';
 import { SubscriptionReminder } from '@/features/auth/subscription-reminder';
@@ -105,9 +105,14 @@ function RootLayout() {
   const needsBranch = !isSubscription && isAdminMode(session) && !getAdminBranch(session)
   const license = session.account.license
   const daysLeft = license?.days_left
-  const renewalKey = JSON.stringify([session.account.event_id, license?.expires_at])
-  const showRenewal = license?.has_license && license.is_active && !isTrialAccount(session.account) &&
-    daysLeft !== undefined && daysLeft >= 0 && daysLeft < 7 && !dismissedRenewals.includes(renewalKey)
+  const trial = isTrialAccount(session.account)
+  const trialEnded = hasTrialEnded(session.account)
+  const renewalKey = trialEnded
+    ? JSON.stringify([session.account.event_id, session.account.account_id, 'trial'])
+    : JSON.stringify([session.account.event_id, license?.expires_at])
+  const subscriptionExpiring = !trial && license?.has_license && license.is_active &&
+    daysLeft != null && daysLeft >= 0 && daysLeft < 7
+  const showRenewal = (trialEnded || subscriptionExpiring) && !dismissedRenewals.includes(renewalKey)
 
   function dismissRenewal() {
     const dismissed = [...dismissedRenewals, renewalKey]
@@ -117,7 +122,7 @@ function RootLayout() {
   return (
     <MobileLayout
       showBottomNav={!isPayment && !needsBranch}
-      banner={showRenewal && <SubscriptionReminder daysLeft={daysLeft} canRenew={isAdminAccount(session.account)} onDismiss={dismissRenewal} />}
+      banner={showRenewal && <SubscriptionReminder trialEnded={trialEnded} daysLeft={daysLeft} canRenew={isAdminAccount(session.account)} onDismiss={dismissRenewal} />}
     >
       {needsBranch && !showTrialLimit && <AdminBranchSelection key={session.account.account_id} account={session.account} />}
       {!needsBranch && <Outlet />}

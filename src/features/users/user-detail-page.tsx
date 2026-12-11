@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pencil, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkeletonImage } from "@/components/ui/skeleton-image";
@@ -6,10 +7,14 @@ import { SalesPage } from "@/features/sales/sales-page";
 import { API_BASE_URL } from "@/lib/api";
 import { UserFormDrawer } from "./user-form-drawer";
 import { UserStatusDialog } from "./user-status-dialog";
-import { canManageUsers, userDisplayName, type UserRecord } from "./users-api";
+import { canManageUsers, useCashierStatus, userDisplayName, type UserRecord } from "./users-api";
 
 export function UserDetailPage({ user }: { user: UserRecord }) {
   const account = useAuthStore((state) => state.session?.account);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const cashierStatus = useCashierStatus(user.user_id, {
+    poll: statusDialogOpen && user.user_status !== "active",
+  });
   const accountStore = account?.store;
   const isOwnAccount = account?.account_id === user.user_id;
   const canEditUser = !isOwnAccount;
@@ -79,7 +84,14 @@ export function UserDetailPage({ user }: { user: UserRecord }) {
                     </Button>
                   </UserFormDrawer>
                 )}
-                {canChangeStatus && <UserStatusDialog user={user} />}
+                {canChangeStatus && (
+                  <UserStatusDialog
+                    user={user}
+                    cashierStatus={cashierStatus}
+                    open={statusDialogOpen}
+                    setOpen={setStatusDialogOpen}
+                  />
+                )}
               </div>
             )}
           </div>

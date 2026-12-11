@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Banknote, Check, CreditCard, Eye, EyeOff, QrCode } from "lucide-react";
 import { cn } from "cn";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -45,14 +46,6 @@ const personalFields = [
     pattern: ".*\\S.*",
   },
   {
-    name: "username",
-    label: "Username",
-    type: "text",
-    autoComplete: "username",
-    maxLength: 50,
-    pattern: "[A-Za-z0-9._\\-]{3,50}",
-  },
-  {
     name: "email",
     label: "Email",
     type: "email",
@@ -68,13 +61,20 @@ const personalFields = [
     maxLength: 50,
     pattern: ".*\\S.*",
   },
+  {
+    name: "username",
+    label: "Username",
+    type: "text",
+    autoComplete: "username",
+    maxLength: 50,
+    pattern: "[A-Za-z0-9._\\-]{3,50}",
+  },
 ] as const;
 
 const fieldClassName =
   "rounded-xl border-border bg-transparent font-normal dark:bg-transparent";
 const controlClassName = cn(fieldClassName, "h-13");
 const invoiceStorageKey = `kasir:registration:${API_BASE_URL}`;
-const trialPlanCode = "KASIR-TRIAL";
 const paymentIcons = {
   cash: Banknote,
   qris: QrCode,
@@ -138,6 +138,7 @@ function RegistrationForm({
 }: {
   onRegistered: (invoice: RegistrationInvoice) => void;
 }) {
+  const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [visible, setVisible] = useState(false);
   const [planCode, setPlanCode] = useState("");
@@ -160,21 +161,12 @@ function RegistrationForm({
     retry: false,
   });
   const pricing = pricingQuery.data;
-  const trialPlan = pricing?.tiers.find(
-    ({ code, name }) =>
-      /^(kasir-)?trial$/i.test(code) || /^trial$/i.test(name.trim()),
-  );
-  const trial = trialPlan ?? {
-    code: trialPlanCode,
-    name: "Trial",
-    price: undefined,
-  };
-  const paidPlans = (pricing?.tiers ?? []).filter((plan) => plan !== trialPlan);
-  const plans = [trial, ...paidPlans];
-  const selectedPlan =
-    planCode === trialPlanCode
-      ? trial
-      : paidPlans.find(({ code }) => code === planCode);
+  const trial = pricing?.trial;
+  const plans = pricing?.tiers ?? [];
+  const registrationPlans = trial?.available
+    ? [{ ...trial, code: trial.plan_code }, ...plans]
+    : plans;
+  const selectedPlan = registrationPlans.find(({ code }) => code === planCode);
 
   useEffect(() => {
     if (previousStep.current === step) return;
@@ -210,16 +202,24 @@ function RegistrationForm({
     submitting.current = true;
     setBusy(true);
     try {
-      onRegistered(
-        await registerStore(
-          {
-            ...store.current,
-            admin: admin.current,
-            plan_code: selectedPlan?.code ?? planCode,
-          },
-          retryOrderId,
-        ),
+      const result = await registerStore(
+        {
+          ...store.current,
+          admin: admin.current,
+          plan_code: selectedPlan?.code ?? planCode,
+        },
+        retryOrderId,
       );
+      if (result.status === "trial") {
+        toast.success(result.message, {
+          description: result.notice,
+          duration: Infinity,
+          closeButton: true,
+        });
+        await navigate({ to: "/login", search: { redirect: "/" }, replace: true });
+        return;
+      }
+      onRegistered(result.invoice);
     } catch (cause) {
       if (cause instanceof RegistrationError && cause.orderId)
         setRetryOrderId(cause.orderId);
@@ -282,7 +282,10 @@ function RegistrationForm({
           </h2>
           {personalFields.map(
             ({ name, label, type, autoComplete, maxLength, pattern }) => (
-              <div key={name} className="space-y-2">
+              <div
+                key={name}
+                className={cn("space-y-2", name === "fullname" && "sm:col-span-2")}
+              >
                 <label
                   htmlFor={`register-${name}`}
                   className="block text-sm font-medium"
@@ -303,7 +306,7 @@ function RegistrationForm({
               </div>
             ),
           )}
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <label
               htmlFor="register-password"
               className="block text-sm font-medium"
@@ -436,15 +439,14 @@ function RegistrationForm({
                 </div>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                {plans.map((plan) => {
-                  const { code, name, price } = plan;
-                  const isTrial = plan === trial;
-                  const optionCode = isTrial ? trialPlanCode : code;
-                  const isSelected = plan === selectedPlan;
+                {registrationPlans.map((plan) => {
+                  const { code, name, price, price_text, badge, features } = plan;
+                  const originalPrice = plan.price_original ?? 0;
+                  const isSelected = code === planCode;
 
                   return (
                     <label
-                      key={optionCode}
+                      key={code}
                       className={cn(
                         "flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm transition-colors hover:bg-muted/60 has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:hover:bg-transparent",
                         isSelected && "border-primary bg-primary/5",
@@ -455,22 +457,34 @@ function RegistrationForm({
                         name="plan_code"
                         value={code}
                         checked={isSelected}
-                        onChange={() => setPlanCode(optionCode)}
+                        onChange={() => setPlanCode(code)}
                         className="mt-0.5 size-4 shrink-0 cursor-inherit accent-primary"
                       />
                       <span className="grid min-w-0 gap-1">
-                        <span className="font-semibold">{name}</span>
-                        {price !== undefined && (
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-semibold">{name}</span>
+                          {badge && (
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-primary">
+                              {badge}
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                          {originalPrice > price && (
+                            <s className="text-xs text-muted-foreground">
+                              {plan.price_original_text || formatCurrency(originalPrice)}
+                            </s>
+                          )}
                           <span>
-                            {formatCurrency(price)}
-                            {!isTrial && " per akun"}
+                            {price_text || formatCurrency(price)}
+                            {price > 0 && " per akun"}
                           </span>
-                        )}
-                        {isTrial && (
-                          <span className="text-muted-foreground">
-                            Hanya bisa membuat 10 transaksi.
+                        </span>
+                        {features?.map((feature) => (
+                          <span key={feature} className="text-muted-foreground">
+                            {feature}
                           </span>
-                        )}
+                        ))}
                       </span>
                     </label>
                   );

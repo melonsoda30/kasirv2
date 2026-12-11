@@ -27,13 +27,15 @@ export const pendingRenewalSchema = z.object({
 export type PendingRenewal = z.infer<typeof pendingRenewalSchema>;
 
 const renewalStatusSchema = z.object({
-  license: z.object({
-    status: z.string(),
-    status_label: z.string(),
-    expires_at: periodDate.nullish(),
-    plan_code: z.string().optional(),
-    plan_name: z.string().optional(),
-  }).nullish(),
+  license: z
+    .object({
+      status: z.string(),
+      status_label: z.string(),
+      expires_at: periodDate.nullish(),
+      plan_code: z.string().optional(),
+      plan_name: z.string().optional(),
+    })
+    .nullish(),
 });
 
 type SubscriptionResponse = { status?: string; msg?: string; data?: unknown };
@@ -54,7 +56,10 @@ export async function createRenewal(planCode?: string) {
     }
     return invoice.data;
   } catch (error) {
-    throw new Error(registrationError(error, "Gagal membuat tagihan langganan."), { cause: error });
+    throw new Error(
+      registrationError(error, "Gagal membuat tagihan langganan."),
+      { cause: error },
+    );
   }
 }
 
@@ -71,19 +76,29 @@ export async function fetchRenewalStatus(signal?: AbortSignal) {
     }
     return status.data;
   } catch (error) {
-    throw new Error(registrationError(error, "Gagal memeriksa pembayaran langganan."), { cause: error });
+    throw new Error(
+      registrationError(error, "Gagal memeriksa pembayaran langganan."),
+      { cause: error },
+    );
   }
 }
 
 type RenewalStatus = Awaited<ReturnType<typeof fetchRenewalStatus>>;
 
-export function confirmedRenewal(pending: PendingRenewal | undefined, status: RenewalStatus | undefined) {
+export function confirmedRenewal(
+  pending: PendingRenewal | undefined,
+  status: RenewalStatus | undefined,
+) {
   const license = status?.license;
   if (!pending || license?.status !== "active" || !license.expires_at) return;
   const expiry = license.expires_at.slice(0, 10);
   const periodEnd = pending.invoice.period_end.slice(0, 10);
   const previousExpiry = pending.previousExpiry?.slice(0, 10);
   if (!periodEnd && !previousExpiry) return;
-  if ((periodEnd && expiry < periodEnd) || (previousExpiry && expiry <= previousExpiry)) return;
+  if (
+    (periodEnd && expiry < periodEnd) ||
+    (previousExpiry && expiry <= previousExpiry)
+  )
+    return;
   return { ...license, expires_at: expiry };
 }

@@ -22,8 +22,9 @@ export interface AccountLicense {
     is_trial: boolean
     limit: number
     used: number
-    left: number
+    left?: number
     limit_reached: boolean
+    days_limit?: number
   }
 }
 
@@ -50,18 +51,33 @@ export interface Account {
   event_shift: string
 }
 
-export type SessionLicense = NonNullable<Account['license']> & {
+export type SessionLicense = Partial<Omit<AccountLicense, 'days_left' | 'trial'>> & Partial<AccountLicense['trial']> & {
+  days_left?: number | null
+  trial?: AccountLicense['trial']
   plan?: { code: string; name: string; duration_months: number; is_trial: boolean } | null
   license_key?: string | null
   payment_url?: string | null
 }
 
-export function normalizeSessionLicense({ plan, ...license }: SessionLicense): NonNullable<Account['license']> {
-  if (!plan) return license
+export function normalizeSessionLicense({ plan, trial, is_trial, limit, used, left, limit_reached, days_limit, days_left, ...license }: SessionLicense): NonNullable<Account['license']> {
+  const trialLimit = limit ?? trial?.limit
+  const trialUsed = used ?? trial?.used
+  const trialDays = days_limit ?? trial?.days_limit
   return {
     ...license,
-    plan_code: plan.code || license.plan_code,
-    plan_name: plan.name || license.plan_name,
+    ...(days_left == null ? {} : { days_left }),
+    ...(plan && {
+      plan_code: plan.code || license.plan_code,
+      plan_name: plan.name || license.plan_name,
+    }),
+    trial: {
+      is_trial: is_trial ?? trial?.is_trial ?? plan?.is_trial ?? (license.status === 'trial'),
+      limit: trialLimit ?? 0,
+      used: trialUsed ?? 0,
+      left: left ?? trial?.left ?? (trialLimit !== undefined && trialUsed !== undefined ? Math.max(0, trialLimit - trialUsed) : undefined),
+      limit_reached: limit_reached ?? trial?.limit_reached ?? false,
+      ...(trialDays === undefined ? {} : { days_limit: trialDays }),
+    },
   }
 }
 
@@ -72,6 +88,13 @@ export function isTrialAccount(account: Account | undefined) {
 export function hasReachedTrialLimit(account: Pick<Account, 'license'> | undefined) {
   const trial = account?.license?.trial
   return trial?.is_trial === true && (trial.left === 0 || trial.limit_reached === true)
+}
+
+export function hasTrialEnded(account: Account | undefined) {
+  const license = account?.license
+  if (!license?.trial?.is_trial) return false
+  return hasReachedTrialLimit(account) || license.is_active === false || license.status === 'expired' ||
+    (license.days_left != null && license.days_left < 0)
 }
 
 export function getAccountBranches(store: Account['store']): Branch[] {
@@ -172,12 +195,14 @@ function readSession(): AuthSession | null {
       let session: (Omit<AuthSession, 'account'> & { account: Omit<Account, 'license'> & { license?: SessionLicense } }) | null = null
       try { session = JSON.parse(raw) } catch { /* Discard invalid stored data. */ }
       if (typeof session?.token === 'string' && session.token && typeof session.expiresAt === 'number' &&
-          typeof session.account?.account_username === 'string' && isSessionValid(session)) {
-        const license = session.account.license
-        if (license && 'plan' in license) session.account.license = normalizeSessionLicense(license)
-        if (storage === sessionStorage) localStorage.setItem(key, JSON.stringify(session))
-        try { sessionStorage.removeItem(key) } catch { /* The session is already persistent. */ }
-        return session
+          typeof session.account?.account_username === 'string') {
+        const { license, ...account } = session.account
+        const restored = { ...session, account: { ...account, ...(license && { license: normalizeSessionLicense(license) }) } }
+        if (isSessionValid(restored)) {
+          if (storage === sessionStorage) localStorage.setItem(key, JSON.stringify(restored))
+          try { sessionStorage.removeItem(key) } catch { /* The session is already persistent. */ }
+          return restored
+        }
       }
       storage.removeItem(key)
     }

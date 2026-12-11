@@ -234,7 +234,7 @@ function readTransactionTrialLimit(
   }
   return new TransactionTrialLimitError(
     response?.msg || response?.message || "Trial habis.",
-    response?.submsg,
+    // response?.submsg,
   );
 }
 const pendingOrders = new Set<string>();

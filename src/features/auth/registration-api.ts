@@ -5,17 +5,25 @@ import { request } from "@/lib/api";
 
 const registrationUrl = "/registration.php";
 
+const planDetailsSchema = z.object({
+  name: z.string().min(1),
+  price: z.number().nonnegative(),
+  price_text: z.string().optional(),
+  price_original: z.number().nonnegative().optional(),
+  price_original_text: z.string().optional(),
+  badge: z.string().optional(),
+  features: z.array(z.string()).optional(),
+});
+
 const pricingSchema = z.object({
-  tiers: z
-    .array(
-      z.object({
-        code: z.string().min(1),
-        name: z.string().min(1),
-        price: z.number().nonnegative(),
-      }),
-    )
-    .min(1),
-  accounts_per_registration: z.number().int().positive(),
+  tiers: z.array(planDetailsSchema.extend({ code: z.string().min(1) })).min(1),
+  trial: z.discriminatedUnion("available", [
+    planDetailsSchema.extend({
+      available: z.literal(true),
+      plan_code: z.string().min(1),
+    }),
+    z.object({ available: z.literal(false) }),
+  ]).nullish(),
 });
 
 const paymentSchema = z.object({
@@ -36,6 +44,15 @@ export const registrationInvoiceSchema = z.object({
 });
 
 export type RegistrationInvoice = z.infer<typeof registrationInvoiceSchema>;
+
+const trialRegistrationSchema = z.object({
+  status: z.literal("trial"),
+  notice: z.string().min(1),
+});
+
+type RegistrationResult =
+  | { status: "trial"; message: string; notice: string }
+  | { status: "payment"; invoice: RegistrationInvoice };
 
 type RegistrationStatus = {
   order_id: string;
@@ -129,7 +146,7 @@ type RegistrationPayload = ReturnType<typeof readRegistrationStore> & {
 export async function registerStore(
   payload: RegistrationPayload,
   orderId?: string,
-) {
+): Promise<RegistrationResult> {
   try {
     const response = await request<RegistrationResponse<unknown>>({
       url: registrationUrl,
@@ -138,13 +155,24 @@ export async function registerStore(
       // data: toFormData({ ...payload, order_id: orderId }, new FormData()),
       data: { ...payload, order_id: orderId },
     });
-    const invoice = registrationInvoiceSchema.safeParse(response?.data);
-    if (response?.status !== "success" || !invoice.success) {
+    if (response?.status !== "success") {
+      throw new Error(response?.msg || "Pendaftaran gagal. Silakan coba lagi.");
+    }
+    const trial = trialRegistrationSchema.safeParse(response.data);
+    if (trial.success) {
+      return {
+        status: "trial",
+        message: response.msg || "Pendaftaran trial berhasil, silakan masuk.",
+        notice: trial.data.notice,
+      };
+    }
+    const invoice = registrationInvoiceSchema.safeParse(response.data);
+    if (!invoice.success) {
       throw new Error(
         response?.msg || "Server belum memberikan invoice pendaftaran.",
       );
     }
-    return invoice.data;
+    return { status: "payment", invoice: invoice.data };
   } catch (error) {
     const retryId: unknown =
       isAxiosError(error) && error.response?.status === 503

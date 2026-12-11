@@ -45,7 +45,7 @@ class MemoryStorage {
 globalThis.localStorage = new MemoryStorage()
 globalThis.sessionStorage = new MemoryStorage()
 
-const { useAuthStore, getAuthSession, getAccountBranches, safeRedirect } = await import('../src/features/auth/auth-store.ts')
+const { useAuthStore, getAuthSession, getAccountBranches, hasTrialEnded, safeRedirect } = await import('../src/features/auth/auth-store.ts')
 const { api } = await import('../src/lib/api.ts')
 const { login } = await import('../src/features/auth/login.ts')
 const { AxiosError } = await import('axios')
@@ -55,6 +55,10 @@ const trialLicense = {
   expires_at: '2027-01-09', days_left: 31, warn_days: 10, has_license: true,
   trial: { is_trial: true, limit: 10, used: 0, left: 10, limit_reached: false },
 }
+
+const { trial, days_left: _trialDaysLeft, ...trialLicenseFields } = trialLicense
+const flatTrialLicense = { ...trialLicenseFields, expires_at: '', days_left: null, ...trial, days_limit: 7 }
+const normalizedFlatTrialLicense = { ...trialLicenseFields, expires_at: '', trial: { ...trial, days_limit: 7 } }
 
 const subscriptionLicense = {
   ...trialLicense,
@@ -97,7 +101,7 @@ test('login sends the remember preference to the API and uses access tokens for 
   response.data.refresh = {
     token: 'test-refresh-token', expires_at: '2026-12-19 09:55:50', expires_in: 2_592_000,
   }
-  response.data.license = trialLicense
+  response.data.license = flatTrialLicense
   const updatedSession = await login('tester', 'test-password', true)
   assert.equal(sent.data.get('rememberme'), '1')
   assert.equal(updatedSession.token, 'test-access-token')
@@ -105,7 +109,8 @@ test('login sends the remember preference to the API and uses access tokens for 
   assert.ok(Math.abs(updatedSession.expiresAt - Date.now() - 3_600_000) < 1000)
   assert.equal(updatedSession.refresh.token, 'test-refresh-token')
   assert.equal(updatedSession.refresh.expiresAt - updatedSession.expiresAt, 2_588_400_000)
-  assert.deepEqual(updatedSession.account.license, trialLicense)
+  assert.deepEqual(updatedSession.account.license, normalizedFlatTrialLicense)
+  assert.equal(hasTrialEnded(updatedSession.account), false)
   assert.equal(session.account.account_id, '1')
   assert.equal(session.account.event_id, 'EVT-001')
   assert.equal(session.account.event_location, 'Bazar Kemang 2026')
@@ -129,7 +134,7 @@ test('login sends the remember preference to the API and uses access tokens for 
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-token-only')
   useAuthStore.getState().setSession(updatedSession)
-  assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, trialLicense)
+  assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')).account.license, normalizedFlatTrialLicense)
   await api.get('/protected-test')
   assert.equal(sent.headers.get('Authorization'), 'Bearer test-access-token')
   response.data.license = { ...subscriptionLicense, plan: monthlyPlan }
@@ -163,6 +168,58 @@ test('login sends the remember preference to the API and uses access tokens for 
   api.defaults.adapter = async (config) => ({ config, status: 200, headers: {}, data: { message: 'Invalid credentials' } })
   await assert.rejects(login('tester', 'incorrect'), /Invalid credentials/)
   assert.equal(getAuthSession(), null)
+})
+
+test('registration pricing reads paid tiers and the separate trial offer', async () => {
+  const { fetchRegistrationPricing } = await import('../src/features/auth/registration-api.ts')
+  const tier = {
+    code: 'KASIR-6M', name: '6 Bulan', price: 270000, price_text: 'Rp 270.000',
+    price_original: 300000, price_original_text: 'Rp 300.000', badge: 'Hemat',
+  }
+  const trial = { available: true, plan_code: 'TRIAL-NEW', name: 'Trial', price: 0, price_text: 'Rp 0', features: ['Berlaku 7 hari sejak pendaftaran'] }
+  const payload = { currency: 'IDR', tiers: [{ ...tier, duration_months: 6 }], trial }
+  const previousAdapter = api.defaults.adapter
+  try {
+    api.defaults.adapter = async (config) => {
+      assert.equal(config.url, '/registration.php')
+      assert.deepEqual(config.params, { action: 'pricing' })
+      return { config, status: 200, headers: {}, data: { status: 'success', payload } }
+    }
+    assert.deepEqual(await fetchRegistrationPricing(), { tiers: [tier], trial })
+    payload.trial = { available: false }
+    assert.deepEqual(await fetchRegistrationPricing(), { tiers: [tier], trial: { available: false } })
+  } finally {
+    api.defaults.adapter = previousAdapter
+  }
+})
+
+test('trial registration returns the notice and paid registration returns the invoice', async () => {
+  const { registerStore } = await import('../src/features/auth/registration-api.ts')
+  const payload = {
+    store: { name: 'Toko', address: 'Jakarta' },
+    admin: { fullname: 'Admin', username: 'admin', email: 'admin@example.test', phone: '0812345678', password: 'test-password' },
+    plan_code: 'KASIR-TRIAL',
+  }
+  const order = { order_id: 'REG-TEST', registration_expires_at: '2026-12-12 08:58:32' }
+  const notice = 'Trial berlaku 7 hari atau 10 transaksi.'
+  const msg = 'Pendaftaran trial berhasil, silakan masuk'
+  let response = {
+    status: 'success', msg,
+    data: { ...order, status: 'trial', amount_text: 'Rp 0', plan: { name: 'Trial' }, notice, payment: null },
+  }
+  const previousAdapter = api.defaults.adapter
+  try {
+    api.defaults.adapter = async (config) => {
+      assert.deepEqual(config.params, { action: 'register' })
+      return { config, status: 200, headers: {}, data: response }
+    }
+    assert.deepEqual(await registerStore(payload), { status: 'trial', message: msg, notice })
+    const invoice = { ...order, amount_text: 'Rp 50.000', plan: { name: '1 Bulan' }, payment: { invoice_no: 'INV-TEST' } }
+    response = { status: 'success', data: { ...invoice, status: 'pending' } }
+    assert.deepEqual(await registerStore({ ...payload, plan_code: 'KASIR-1M' }), { status: 'payment', invoice })
+  } finally {
+    api.defaults.adapter = previousAdapter
+  }
 })
 
 test('admin renewal reuses the server invoice and confirms a new license period', async () => {
@@ -267,6 +324,7 @@ test('session refresh rotates once for concurrent 401s and replays requests with
   const payload = { status: 'success', data: {
     user: { id: '1', username: 'tester', fullname: 'Nama baru', level: 'Administrator', level_slug: 'admin', role: 'admin' },
     store: nextStore, token: 'new-access', expired: 30,
+    license: { ...flatTrialLicense, used: 10, left: 0, limit_reached: true },
     access: { token: 'new-access', expires_in: 3600, session_id: 'same-session' },
     refresh: { token: 'new-refresh', expires_in: 2592000 },
   } }
@@ -306,7 +364,11 @@ test('session refresh rotates once for concurrent 401s and replays requests with
     assert.equal(rotated.remainingDays, 30)
     assert.equal(rotated.refresh.token, 'new-refresh')
     assert.equal(rotated.account.account_fullname, 'Nama baru')
-    assert.deepEqual(rotated.account.license, trialLicense)
+    assert.deepEqual(rotated.account.license, {
+      ...normalizedFlatTrialLicense, trial: { ...normalizedFlatTrialLicense.trial, used: 10, left: 0, limit_reached: true },
+    })
+    assert.equal(hasTrialEnded(rotated.account), true)
+    assert.equal(hasTrialEnded({ license: { ...normalizedFlatTrialLicense, is_active: false } }), true)
     assert.equal(rotated.adminBranchId, undefined)
     assert.equal(rotated.cashierBranchId, 'BC-002')
     assert.deepEqual(JSON.parse(localStorage.getItem('kasirv2.auth')), rotated)
@@ -637,13 +699,52 @@ test('list_user returns user IDs and store assignments for cashiers and administ
   await assert.rejects(fetchUsers(signal), /ID pengguna/)
 })
 
+test('cashier status sends the selected user ID with the admin token', async () => {
+  const { fetchCashierStatus, readCashierPayment } = await import('../src/features/users/users-api.ts')
+  const { setSession, clearSession } = useAuthStore.getState()
+  const previousAdapter = api.defaults.adapter
+  const signal = new AbortController().signal
+  const payment = {
+    invoice_no: 'INV-202612-000004-CC1', payment_url: 'https://example.invalid/checkout',
+    amount: 50000, amount_text: 'Rp 50.000', expires_at: '2026-12-12 10:01:41', method: 'gateway',
+  }
+  const data = { user_id: 3, status: 'pending', message: 'Status lisensi: Menunggu Pembayaran', payment }
+  setSession({
+    account: { account_username: 'admin', account_id: '1', account_role: 'admin' },
+    token: 'admin-test-token', expiresAt: Date.now() + 60_000,
+  })
+  try {
+    api.defaults.adapter = async (config) => {
+      assert.equal(config.url, '/registration.php')
+      assert.equal(config.method, 'get')
+      assert.deepEqual(config.params, { action: 'cashier_status', user_id: '3', role: 'admin' })
+      assert.equal(config.headers.get('Authorization'), 'Bearer admin-test-token')
+      assert.equal(config.signal, signal)
+      return { config, status: 200, headers: {}, data: { status: 'success', data } }
+    }
+    const status = await fetchCashierStatus('3', signal)
+    assert.deepEqual(status, data)
+    assert.deepEqual(readCashierPayment(status.payment), payment)
+    assert.deepEqual(readCashierPayment({ manual: true, message: 'Transfer bank' }), { manual: true, message: 'Transfer bank' })
+    assert.equal(readCashierPayment({ user_id: '3' }), undefined)
+  } finally {
+    api.defaults.adapter = previousAdapter
+    clearSession()
+  }
+})
+
 test('admin user mutations encode optional credentials, branch placement, binary photos, and status changes', async () => {
-  const { canManageUsers, changeUser } = await import('../src/features/users/users-api.ts')
+  const { canManageUsers, changeUser, readCashierPayment } = await import('../src/features/users/users-api.ts')
   assert.equal(canManageUsers({ account_role: '', event_level: 'administrator' }), true)
   assert.equal(canManageUsers({ account_role: 'kasir', event_level: 'administrator' }), false)
   const session = { account: { account_username: 'tester', account_id: '1' }, token: 'test-token-only', expiresAt: Date.now() + 60_000 }
   const photo = new File(['photo'], 'profile.png', { type: 'image/png' })
   const calls = []
+  const payment = {
+    license_key: 'LIC-TEST', payment_url: 'https://example.invalid/checkout',
+    amount: 270000, amount_text: 'Rp 270.000', duration_months: 6,
+    period_end: '2027-06-02', manual: false, message: '',
+  }
   useAuthStore.getState().setSession(session)
   try {
     api.defaults.adapter = async (config) => {
@@ -655,13 +756,14 @@ test('admin user mutations encode optional credentials, branch placement, binary
       const created = form.get('action') === 'add_user'
       const status = created ? 201 : 200
       return { config, status, headers: {}, data: {
-        status: 'success', data: created ? { user_id: '4', store_id: 'EVT-001', branch_id: 'BC-001' } : undefined,
+        status: 'success', data: created ? { user_id: '4', store_id: 'EVT-001', branch_id: 'BC-001', ...payment } : undefined,
       } }
     }
     const created = await changeUser({
       action: 'add_user', fields: { username: ' kasir04 ', password: ' test password ', fullname: 'Kasir', branch_id: 'BC-001', is_cashier: true, img: photo },
     })
     assert.equal(created.data.user_id, '4')
+    assert.deepEqual(readCashierPayment(created.data), payment)
     assert.ok(calls[0].img instanceof File)
     assert.equal(calls[0].img.name, 'profile.png')
     assert.equal(await calls[0].img.text(), 'photo')

@@ -15,6 +15,8 @@ import {
 import { useStore } from "@/features/stores/stores-api";
 import { API_BASE_URL } from "@/lib/api";
 import {
+  readCashierPayment,
+  type CashierPayment,
   type useChangeUser,
   type UserFields,
   type UserRecord,
@@ -116,10 +118,12 @@ export function UserForm({
   user,
   change,
   close,
+  onPayment,
 }: {
   user?: UserRecord;
   change: ReturnType<typeof useChangeUser>;
   close: () => void;
+  onPayment?: (payment: CashierPayment, userId?: string) => void;
 }) {
   const id = useId();
   const store = useAuthStore((state) => state.session?.account.store);
@@ -189,7 +193,13 @@ export function UserForm({
             branch_id: branchId,
           },
         },
-        { onSuccess: close },
+        {
+          onSuccess: ({ data }) => {
+            const payment = readCashierPayment(data);
+            if (payment && onPayment) onPayment(payment, data?.user_id);
+            else close();
+          },
+        },
       );
     }
   }

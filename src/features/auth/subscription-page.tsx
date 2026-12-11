@@ -115,6 +115,7 @@ export function SubscriptionPage({
     retry: false,
     gcTime: 0,
   });
+
   const renewed = confirmedRenewal(invoice, statusQuery.data);
   const renewedExpiry = renewed?.expires_at;
   const renewedLabel = renewed?.status_label;
@@ -140,6 +141,7 @@ export function SubscriptionPage({
     : undefined;
   const trialExhausted = hasReachedTrialLimit(account);
   const expired = !license?.is_active || trialExhausted;
+  const showRemainingDays = daysLeft !== undefined && !expired;
   const licenseStatus = trialExhausted ? "Trial habis" : license?.status_label;
 
   useEffect(() => {
@@ -270,20 +272,24 @@ export function SubscriptionPage({
             {licenseStatus || (expired ? "Tidak aktif" : "Aktif")}
           </StatusBadge>
         </div>
-        <dl className="grid grid-cols-2 gap-3 border-t pt-4 text-sm">
-          <div>
-            <dt className="text-muted-foreground">Berlaku hingga</dt>
-            <dd className="mt-1 font-medium">
-              {expiryLabel(license?.expires_at)}
-            </dd>
-          </div>
-          {daysLeft !== undefined && !expired && (
-            <div>
-              <dt className="text-muted-foreground">Sisa masa berlaku</dt>
-              <dd className="mt-1 font-medium">{daysLeft} hari</dd>
-            </div>
-          )}
-        </dl>
+        {(!isTrial || showRemainingDays) && (
+          <dl className="grid grid-cols-2 gap-3 border-t pt-4 text-sm">
+            {!isTrial && (
+              <div>
+                <dt className="text-muted-foreground">Berlaku hingga</dt>
+                <dd className="mt-1 font-medium">
+                  {expiryLabel(license?.expires_at)}
+                </dd>
+              </div>
+            )}
+            {showRemainingDays && (
+              <div>
+                <dt className="text-muted-foreground">Sisa masa berlaku</dt>
+                <dd className="mt-1 font-medium">{daysLeft} hari</dd>
+              </div>
+            )}
+          </dl>
+        )}
         <Button type="button" onClick={() => changeOpen(true)}>
           {billing && !renewed ? "Lihat tagihan" : actionLabel}
         </Button>
@@ -383,7 +389,9 @@ export function SubscriptionPage({
                 {billing.account_count > 0 && (
                   <div>
                     <dt className="text-muted-foreground">Jumlah akun</dt>
-                    <dd className="font-medium">{billing.account_count} akun</dd>
+                    <dd className="font-medium">
+                      {billing.account_count} akun
+                    </dd>
                   </div>
                 )}
                 <div>
@@ -408,7 +416,10 @@ export function SubscriptionPage({
                 <p>Tautan pembayaran belum tersedia.</p>
               )}
               {invoiceExpired && (
-                <p>Tagihan kedaluwarsa. Periksa status jika sudah membayar.</p>
+                <p>
+                  Tagihan kedaluwarsa. Jika sudah membayar, tunggu konfirmasi
+                  otomatis.
+                </p>
               )}
               {statusQuery.isError && (
                 <p role="alert" className="text-destructive">
@@ -445,14 +456,6 @@ export function SubscriptionPage({
             )}
             {billing && !renewed && (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  loading={statusQuery.isFetching}
-                  onClick={() => void statusQuery.refetch()}
-                >
-                  Cek status
-                </Button>
                 {!billing.manual && paymentUrl && !invoiceExpired && (
                   <Button asChild>
                     <a
