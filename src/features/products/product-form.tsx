@@ -3,7 +3,6 @@ import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { InputNominal } from "@/components/input-nominal";
@@ -13,16 +12,25 @@ import { formatNominal } from "@/lib/currency";
 import { getErrorMessages } from "@/lib/error-messages";
 import { Textarea } from "@/components/ui/textarea";
 import { discountTypes } from "./sample-products";
-import { getAccountBranches, getAdminBranch, getBranchFilterId, useAuthStore } from "@/features/auth/auth-store";
+import {
+  getAccountBranches,
+  getAdminBranch,
+  getBranchFilterId,
+  useAuthStore,
+} from "@/features/auth/auth-store";
 import type { AdminBranchChangeStatus } from "@/features/auth/admin-branch-drawer";
 import { useProductCatalog } from "./use-product-catalog";
 import { saveProduct } from "./product-api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addCategory } from "./category-api";
-import { useCanManageCategories, useProductCategories } from "./use-product-categories";
+import {
+  useCanManageCategories,
+  useProductCategories,
+} from "./use-product-categories";
 import { isAxiosError } from "axios";
+import { useStoreSettings } from "@/features/settings/store-settings-query";
 import type { Product } from "./sample-products";
-import { productSchema } from "./product-schema";
+import { isValidProductHpp, productSchema } from "./product-schema";
 import { getProductDiscountError } from "./product-pricing";
 import { ProductStockToggle } from "./product-stock-toggle";
 import { Plus, X } from "lucide-react";
@@ -41,15 +49,19 @@ const fieldLabels: Record<string, string> = {
   store: "Store",
   photo: "Foto produk",
   title: "Nama produk",
-  price: "Harga",
-  hpp: "Nominal HPP",
+  hpp: "Harga Modal",
+  price: "Harga Jual",
+
   discountType: "Jenis diskon",
   discount: "Nominal diskon",
   stock: "Jumlah stok",
   description: "Deskripsi",
 };
 
-export function ProductForm({ product, branchGuardRef }: {
+export function ProductForm({
+  product,
+  branchGuardRef,
+}: {
   product?: Product;
   branchGuardRef?: RefObject<(() => AdminBranchChangeStatus) | null>;
 }) {
@@ -60,9 +72,13 @@ export function ProductForm({ product, branchGuardRef }: {
   >([]);
   const navigate = useNavigate();
   const account = useAuthStore((state) => state.session?.account);
-  const adminBranchId = useAuthStore((state) => getAdminBranch(state.session)?.id);
+  const adminBranchId = useAuthStore(
+    (state) => getAdminBranch(state.session)?.id,
+  );
   const queryClient = useQueryClient();
   const catalog = useProductCatalog();
+  const { query: storeSettings } = useStoreSettings();
+  const hppEnabled = storeSettings.data?.hpp_enabled ?? false;
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const storeOptions = getAccountBranches(account?.store)
@@ -71,8 +87,9 @@ export function ProductForm({ product, branchGuardRef }: {
   const currentStore = product
     ? product.branchId || product.storeId
     : getBranchFilterId(adminBranchId ?? account?.store?.branch_id);
-  const defaultStore = storeOptions.find(({ value }) => value === currentStore)?.value
-    ?? (!product && storeOptions.length === 1 ? storeOptions[0].value : "");
+  const defaultStore =
+    storeOptions.find(({ value }) => value === currentStore)?.value ??
+    (!product && storeOptions.length === 1 ? storeOptions[0].value : "");
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>({
     busy: false,
     error: "",
@@ -82,15 +99,19 @@ export function ProductForm({ product, branchGuardRef }: {
   );
   const canManageCategories = useCanManageCategories();
   const categories = useProductCategories();
-  const availableCategories = categories.data?.filter(
-    (item) => item.category_status === "active" || item.category_slug === product?.category,
-  ) ?? [];
+  const availableCategories =
+    categories.data?.filter(
+      (item) =>
+        item.category_status === "active" ||
+        item.category_slug === product?.category,
+    ) ?? [];
   const selectedName = categories.data?.find(
     (item) => item.category_slug === selectedCategory,
   )?.category_name;
   const addCategoryMutation = useMutation({
     mutationFn: addCategory,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["product-categories"] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["product-categories"] }),
     onError: (error) => {
       const message = isAxiosError<{ msg?: string }>(error)
         ? error.response?.data?.msg || "Gagal menambah kategori."
@@ -105,7 +126,6 @@ export function ProductForm({ product, branchGuardRef }: {
       store: defaultStore,
       title: product?.title ?? "",
       price: product ? String(product.price) : "",
-      useHpp: product?.useHpp ?? false,
       hpp: String(product?.hpp ?? ""),
       photo:
         product?.photo ||
@@ -124,7 +144,8 @@ export function ProductForm({ product, branchGuardRef }: {
           context.addIssue({
             code: "custom",
             path: ["category"],
-            message: "Pilih kategori dari daftar atau tekan tombol tambah kategori.",
+            message:
+              "Pilih kategori dari daftar atau tekan tombol tambah kategori.",
           });
         if (!storeOptions.some((option) => option.value === _value.store))
           context.addIssue({
@@ -137,6 +158,12 @@ export function ProductForm({ product, branchGuardRef }: {
             code: "custom",
             path: ["photo"],
             message: uploadStatus.error,
+          });
+        if (hppEnabled && !isValidProductHpp(_value.hpp))
+          context.addIssue({
+            code: "custom",
+            path: ["hpp"],
+            message: "Isi harga modal dengan bilangan bulat 0 atau lebih.",
           });
       }),
     },
@@ -151,12 +178,26 @@ export function ProductForm({ product, branchGuardRef }: {
       setErrorDialogOpen(true);
     },
     onSubmit: async ({ value }) => {
-      if (uploadStatus.busy || uploadStatus.error || saving || addCategoryMutation.isPending) return;
+      if (
+        uploadStatus.busy ||
+        uploadStatus.error ||
+        saving ||
+        addCategoryMutation.isPending
+      )
+        return;
       const parsed = productSchema.parse(value);
-      const matchingCategory = availableCategories.find((item) => item.category_slug === parsed.category)
-        ?? availableCategories.find((item) => item.category_name.toLowerCase() === parsed.category.toLowerCase());
-      const stockChanged = !product || parsed.useStock !== (product.useStock ?? true)
-        || (parsed.useStock && Number(parsed.stock) !== product.stock);
+      const matchingCategory =
+        availableCategories.find(
+          (item) => item.category_slug === parsed.category,
+        ) ??
+        availableCategories.find(
+          (item) =>
+            item.category_name.toLowerCase() === parsed.category.toLowerCase(),
+        );
+      const stockChanged =
+        !product ||
+        parsed.useStock !== (product.useStock ?? true) ||
+        (parsed.useStock && Number(parsed.stock) !== product.stock);
       const stockQuantity = parsed.useStock ? parsed.stock : "";
       setSaving(true);
       try {
@@ -167,8 +208,7 @@ export function ProductForm({ product, branchGuardRef }: {
           image: imageFile,
           name: parsed.title,
           price: parsed.price,
-          useHpp: parsed.useHpp,
-          hpp: parsed.hpp,
+          hpp: hppEnabled ? parsed.hpp : undefined,
           description: parsed.description.trim(),
           discount: parsed.discount,
           discountType: parsed.discountType,
@@ -181,9 +221,12 @@ export function ProductForm({ product, branchGuardRef }: {
         toast.success(message);
         await navigate({ to: "/produk" });
       } catch (error) {
-        let message = error instanceof Error ? error.message : "Gagal menyimpan produk.";
+        let message =
+          error instanceof Error ? error.message : "Gagal menyimpan produk.";
         if (isAxiosError<{ msg?: string }>(error)) {
-          message = error.response?.data?.msg || "Gagal menyimpan produk. Silakan coba lagi.";
+          message =
+            error.response?.data?.msg ||
+            "Gagal menyimpan produk. Silakan coba lagi.";
         }
         toast.error(message);
       } finally {
@@ -195,11 +238,26 @@ export function ProductForm({ product, branchGuardRef }: {
   useEffect(() => {
     if (!branchGuardRef) return;
     branchGuardRef.current = () => {
-      if (saving || uploadStatus.busy || addCategoryMutation.isPending || form.state.isSubmitting) return "busy";
+      if (
+        saving ||
+        uploadStatus.busy ||
+        addCategoryMutation.isPending ||
+        form.state.isSubmitting
+      )
+        return "busy";
       if (form.state.isDirty || imageFile) return "dirty";
     };
-    return () => { branchGuardRef.current = null; };
-  }, [branchGuardRef, form, saving, uploadStatus.busy, addCategoryMutation.isPending, imageFile]);
+    return () => {
+      branchGuardRef.current = null;
+    };
+  }, [
+    branchGuardRef,
+    form,
+    saving,
+    uploadStatus.busy,
+    addCategoryMutation.isPending,
+    imageFile,
+  ]);
 
   return (
     <>
@@ -228,10 +286,18 @@ export function ProductForm({ product, branchGuardRef }: {
                     id="product-category"
                     name={field.name}
                     value={selectedName ?? field.state.value}
-                    disabled={!canManageCategories || !!selectedCategory || addCategoryMutation.isPending}
+                    disabled={
+                      !canManageCategories ||
+                      !!selectedCategory ||
+                      addCategoryMutation.isPending
+                    }
                     onChange={(event) => field.handleChange(event.target.value)}
                     onBlur={field.handleBlur}
-                    placeholder={canManageCategories ? "Ketik kategori baru" : "Pilih kategori"}
+                    placeholder={
+                      canManageCategories
+                        ? "Ketik kategori baru"
+                        : "Pilih kategori"
+                    }
                     aria-required
                     aria-invalid={!field.state.meta.isValid}
                     aria-describedby="category-error"
@@ -253,42 +319,54 @@ export function ProductForm({ product, branchGuardRef }: {
                     >
                       <X />
                     </Button>
-                  ) : canManageCategories && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="size-12"
-                      aria-label="Tambah kategori"
-                      loading={addCategoryMutation.isPending}
-                      disabled={!field.state.value.trim()}
-                      onClick={() => {
-                        const name = field.state.value.trim();
-                        const existingCategory = availableCategories.find(
-                          (item) => item.category_name.toLowerCase() === name.toLowerCase(),
-                        );
-                        const selectCategory = (category: string) => {
-                          field.handleChange(category);
-                          setSelectedCategory(category);
-                          field.handleBlur();
-                        };
-                        if (existingCategory) {
-                          selectCategory(existingCategory.category_slug);
-                        } else {
-                          addCategoryMutation.mutate(
-                            { name },
-                            { onSuccess: (result) => selectCategory(result?.category_slug ?? name) },
+                  ) : (
+                    canManageCategories && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-12"
+                        aria-label="Tambah kategori"
+                        loading={addCategoryMutation.isPending}
+                        disabled={!field.state.value.trim()}
+                        onClick={() => {
+                          const name = field.state.value.trim();
+                          const existingCategory = availableCategories.find(
+                            (item) =>
+                              item.category_name.toLowerCase() ===
+                              name.toLowerCase(),
                           );
-                        }
-                      }}
-                    >
-                      <Plus />
-                    </Button>
+                          const selectCategory = (category: string) => {
+                            field.handleChange(category);
+                            setSelectedCategory(category);
+                            field.handleBlur();
+                          };
+                          if (existingCategory) {
+                            selectCategory(existingCategory.category_slug);
+                          } else {
+                            addCategoryMutation.mutate(
+                              { name },
+                              {
+                                onSuccess: (result) =>
+                                  selectCategory(result?.category_slug ?? name),
+                              },
+                            );
+                          }
+                        }}
+                      >
+                        <Plus />
+                      </Button>
+                    )
                   )}
                 </div>
                 {categories.isPending && (
-                  <SkeletonGroup label="Memuat kategori" className="flex flex-wrap gap-2">
-                    {[0, 1, 2].map((index) => <Skeleton key={index} className="h-9 w-20 rounded-full" />)}
+                  <SkeletonGroup
+                    label="Memuat kategori"
+                    className="flex flex-wrap gap-2"
+                  >
+                    {[0, 1, 2].map((index) => (
+                      <Skeleton key={index} className="h-9 w-20 rounded-full" />
+                    ))}
                   </SkeletonGroup>
                 )}
                 {categories.isError && (
@@ -312,28 +390,30 @@ export function ProductForm({ product, branchGuardRef }: {
                   role="group"
                   aria-label="Kategori yang tersedia"
                 >
-                  {availableCategories.map(({ category_slug: category, category_name: name }) => (
-                    <Button
-                      key={category}
-                      type="button"
-                      size="sm"
-                      className="rounded-full"
-                      variant={
-                        selectedCategory === category ? "default" : "outline"
-                      }
-                      aria-pressed={selectedCategory === category}
-                      disabled={addCategoryMutation.isPending}
-                      onClick={() => {
-                        const next =
-                          selectedCategory === category ? "" : category;
-                        field.handleChange(next);
-                        setSelectedCategory(next);
-                        field.handleBlur();
-                      }}
-                    >
-                      {name}
-                    </Button>
-                  ))}
+                  {availableCategories.map(
+                    ({ category_slug: category, category_name: name }) => (
+                      <Button
+                        key={category}
+                        type="button"
+                        size="sm"
+                        className="rounded-full"
+                        variant={
+                          selectedCategory === category ? "default" : "outline"
+                        }
+                        aria-pressed={selectedCategory === category}
+                        disabled={addCategoryMutation.isPending}
+                        onClick={() => {
+                          const next =
+                            selectedCategory === category ? "" : category;
+                          field.handleChange(next);
+                          setSelectedCategory(next);
+                          field.handleBlur();
+                        }}
+                      >
+                        {name}
+                      </Button>
+                    ),
+                  )}
                 </div>
                 <Errors id="category-error" errors={field.state.meta.errors} />
               </div>
@@ -350,7 +430,9 @@ export function ProductForm({ product, branchGuardRef }: {
                   id="product-store"
                   aria-label="Store"
                   aria-describedby={
-                    storeOptions.length ? "product-store-error" : "product-store-empty"
+                    storeOptions.length
+                      ? "product-store-error"
+                      : "product-store-empty"
                   }
                   options={storeOptions}
                   disabled={saving || storeOptions.length === 0}
@@ -362,7 +444,10 @@ export function ProductForm({ product, branchGuardRef }: {
                   invalid={!field.state.meta.isValid}
                 />
                 {storeOptions.length === 0 && (
-                  <p id="product-store-empty" className="text-sm text-muted-foreground">
+                  <p
+                    id="product-store-empty"
+                    className="text-sm text-muted-foreground"
+                  >
                     Akun ini belum memiliki cabang yang tersedia.
                   </p>
                 )}
@@ -406,12 +491,34 @@ export function ProductForm({ product, branchGuardRef }: {
               </div>
             )}
           </form.Field>
+          {hppEnabled && (
+            <form.Field name="hpp">
+              {(field) => (
+                <div className="space-y-2">
+                  <label htmlFor="product-hpp" className="text-sm font-medium">
+                    Harga Modal <span aria-hidden="true">*</span>
+                  </label>
+                  <InputNominal
+                    id="product-hpp"
+                    name={field.name}
+                    value={field.state.value}
+                    onValueChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    aria-required
+                    aria-invalid={!field.state.meta.isValid}
+                    aria-describedby="hpp-error"
+                  />
+                  <Errors id="hpp-error" errors={field.state.meta.errors} />
+                </div>
+              )}
+            </form.Field>
+          )}
 
           <form.Field name="price">
             {(field) => (
               <div className="space-y-2">
                 <label htmlFor="product-price" className="text-sm font-medium">
-                  Harga <span aria-hidden="true">*</span>
+                  Harga Jual<span aria-hidden="true">*</span>
                 </label>
                 <InputNominal
                   id="product-price"
@@ -424,44 +531,6 @@ export function ProductForm({ product, branchGuardRef }: {
                   aria-describedby="price-error"
                 />
                 <Errors id="price-error" errors={field.state.meta.errors} />
-              </div>
-            )}
-          </form.Field>
-
-          <form.Field name="useHpp">
-            {(field) => (
-              <div className="space-y-3">
-                <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium has-disabled:cursor-not-allowed has-disabled:opacity-50">
-                  <Checkbox
-                    name={field.name}
-                    checked={field.state.value}
-                    onChange={(event) => field.handleChange(event.target.checked)}
-                    onBlur={field.handleBlur}
-                  />
-                  Gunakan sistem HPP
-                </label>
-                {field.state.value && (
-                  <form.Field name="hpp">
-                    {(field) => (
-                      <div className="space-y-2">
-                        <label htmlFor="product-hpp" className="text-sm font-medium">
-                          Nominal HPP <span aria-hidden="true">*</span>
-                        </label>
-                        <InputNominal
-                          id="product-hpp"
-                          name={field.name}
-                          value={field.state.value}
-                          onValueChange={field.handleChange}
-                          onBlur={field.handleBlur}
-                          aria-required
-                          aria-invalid={!field.state.meta.isValid}
-                          aria-describedby="hpp-error"
-                        />
-                        <Errors id="hpp-error" errors={field.state.meta.errors} />
-                      </div>
-                    )}
-                  </form.Field>
-                )}
               </div>
             )}
           </form.Field>
@@ -492,9 +561,14 @@ export function ProductForm({ product, branchGuardRef }: {
                 </div>
               )}
             </form.Field>
-            <form.Subscribe selector={(state) => [state.values.discountType, state.values.price] as const}>
+            <form.Subscribe
+              selector={(state) =>
+                [state.values.discountType, state.values.price] as const
+              }
+            >
               {([discountType, price]) => {
-                if (!discountType || discountType === discountTypes[0]) return null;
+                if (!discountType || discountType === discountTypes[0])
+                  return null;
                 return (
                   <form.Field name="discount">
                     {(field) => {
@@ -536,7 +610,10 @@ export function ProductForm({ product, branchGuardRef }: {
                               aria-describedby="discount-error"
                             />
                           )}
-                          <Errors id="discount-error" errors={discountError ? [discountError] : []} />
+                          <Errors
+                            id="discount-error"
+                            errors={discountError ? [discountError] : []}
+                          />
                         </div>
                       );
                     }}
@@ -559,7 +636,10 @@ export function ProductForm({ product, branchGuardRef }: {
                   <form.Field name="stock">
                     {(field) => (
                       <div className="space-y-2">
-                        <label htmlFor="product-stock" className="text-sm font-medium">
+                        <label
+                          htmlFor="product-stock"
+                          className="text-sm font-medium"
+                        >
                           Jumlah stok <span aria-hidden="true">*</span>
                         </label>
                         <InputNominal
@@ -570,14 +650,27 @@ export function ProductForm({ product, branchGuardRef }: {
                           onBlur={field.handleBlur}
                           aria-required
                           aria-invalid={!field.state.meta.isValid}
-                          aria-describedby={product ? "product-stock-current stock-error" : "stock-error"}
+                          aria-describedby={
+                            product
+                              ? "product-stock-current stock-error"
+                              : "stock-error"
+                          }
                         />
                         {product && (
-                          <p id="product-stock-current" className="text-xs text-muted-foreground">
-                            Stok saat ini <span className="font-medium tabular-nums">{formatNominal(product.stock)} unit</span>
+                          <p
+                            id="product-stock-current"
+                            className="text-xs text-muted-foreground"
+                          >
+                            Stok saat ini{" "}
+                            <span className="font-medium tabular-nums">
+                              {formatNominal(product.stock)} unit
+                            </span>
                           </p>
                         )}
-                        <Errors id="stock-error" errors={field.state.meta.errors} />
+                        <Errors
+                          id="stock-error"
+                          errors={field.state.meta.errors}
+                        />
                       </div>
                     )}
                   </form.Field>

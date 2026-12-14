@@ -7,13 +7,15 @@ import { SalesPage } from "@/features/sales/sales-page";
 import { API_BASE_URL } from "@/lib/api";
 import { UserFormDrawer } from "./user-form-drawer";
 import { UserStatusDialog } from "./user-status-dialog";
-import { canManageUsers, useCashierStatus, userDisplayName, type UserRecord } from "./users-api";
+import { canManageUsers, hasActiveUserLicense, useCashierStatus, userDisplayName, type UserRecord } from "./users-api";
 
 export function UserDetailPage({ user }: { user: UserRecord }) {
   const account = useAuthStore((state) => state.session?.account);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const licenseActive = hasActiveUserLicense(user);
   const cashierStatus = useCashierStatus(user.user_id, {
-    poll: statusDialogOpen && user.user_status !== "active",
+    enabled: !licenseActive,
+    poll: statusDialogOpen && user.user_status !== "active" && !licenseActive,
   });
   const accountStore = account?.store;
   const isOwnAccount = account?.account_id === user.user_id;

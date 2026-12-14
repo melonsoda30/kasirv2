@@ -50,12 +50,18 @@ export function SalesSummaryCards({
   const flipButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFlipFocus = useRef(false);
   const [visibleStart, setVisibleStart] = useState(0);
-  const [summaryView, setSummaryView] = useState<"sales" | "closing-details" | "hpp">("sales");
+  const [summaryView, setSummaryView] = useState<"sales" | "hpp">("sales");
+  const [closingTarget, setClosingTarget] = useState<"sales" | "hpp" | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const showHpp = summaryView === "hpp";
-  const isClosingDetails = summaryView === "closing-details";
+  const isClosingDetails = closingTarget !== null;
   const summary = apiSummary ?? summarizeSales(sales);
   const methods = Object.entries(summary.paymentTotals);
+  const hppDetails = [
+    ["Laba kotor", summary.profit],
+    ["Total penjualan", summary.total],
+    ["Kas masuk", summary.cashIn],
+  ].filter((entry): entry is [string, number] => entry[1] !== undefined);
   const metrics: SummaryMetric[] = [
     {
       label: "Total transaksi",
@@ -83,18 +89,21 @@ export function SalesSummaryCards({
   const activeStart = Math.min(visibleStart, lastStart);
 
   useEffect(() => {
-    if (!isClosingDetails) return;
+    if (!closingTarget) return;
 
     // Let the card return to its collapsed layout before starting the flip.
     let flipFrame = 0;
     const layoutFrame = requestAnimationFrame(() => {
-      flipFrame = requestAnimationFrame(() => setSummaryView("hpp"));
+      flipFrame = requestAnimationFrame(() => {
+        setSummaryView(closingTarget);
+        setClosingTarget(null);
+      });
     });
     return () => {
       cancelAnimationFrame(layoutFrame);
       cancelAnimationFrame(flipFrame);
     };
-  }, [isClosingDetails]);
+  }, [closingTarget]);
 
   useEffect(() => {
     if (!restoreFlipFocus.current) return;
@@ -105,12 +114,13 @@ export function SalesSummaryCards({
   function flipSummary(event: MouseEvent<HTMLButtonElement>) {
     if (isClosingDetails) return;
     restoreFlipFocus.current = event.currentTarget === document.activeElement;
+    const nextView = showHpp ? "sales" : "hpp";
     if (detailsOpen) {
       setDetailsOpen(false);
-      setSummaryView("closing-details");
+      setClosingTarget(nextView);
       return;
     }
-    setSummaryView(showHpp ? "sales" : "hpp");
+    setSummaryView(nextView);
   }
 
   function renderFlipButton(label: string, isActive: boolean) {
@@ -196,7 +206,7 @@ export function SalesSummaryCards({
               {hppEnabled && renderFlipButton("HPP", !showHpp)}
             </div>
             {methods.length > 0 && (
-              <Collapsible.Panel className="data-closed:hidden">
+              <Collapsible.Panel className={cn("data-closed:hidden", showHpp && "hidden")}>
                 <dl className="space-y-3 text-sm">
                   {methods.map(([method, total]) => {
                     const isCash = ["cash", "tunai"].includes(
@@ -247,21 +257,66 @@ export function SalesSummaryCards({
               </Collapsible.Panel>
             )}
           </div>
-          {hppEnabled && <div
-            inert={!showHpp}
-            className="bento-surface col-start-1 row-start-1 flex rotate-y-180 flex-col justify-between gap-3 p-4 backface-hidden sm:p-5"
-          >
-            <h2 id="sales-hpp-title" className="flex min-h-9 items-center gap-2 text-sm font-medium">
-              <Banknote className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              Total HPP
-            </h2>
-            <div className="flex min-h-9 items-center gap-2">
-              <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                {formatCurrency(0)}
-              </p>
-              {renderFlipButton("Penjualan", showHpp)}
+          {hppEnabled && (
+            <div
+              inert={!showHpp}
+              className="bento-surface col-start-1 row-start-1 flex rotate-y-180 flex-col justify-between gap-3 p-4 backface-hidden sm:p-5"
+            >
+              <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Banknote
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <h2 id="sales-hpp-title" className="text-sm font-medium">
+                    Total HPP
+                  </h2>
+                </div>
+                {hppDetails.length > 0 && (
+                  <Collapsible.Trigger
+                    render={
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="group max-w-full cursor-pointer justify-end whitespace-normal px-2 text-right"
+                      />
+                    }
+                  >
+                    <span>Rincian laba</span>
+                    <ChevronDown
+                      className="size-4 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </Collapsible.Trigger>
+                )}
+              </div>
+              <div className="flex min-h-9 items-center gap-2">
+                <p className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums">
+                  {formatCurrency(summary.hpp ?? 0)}
+                </p>
+                {renderFlipButton("Penjualan", showHpp)}
+              </div>
+              {hppDetails.length > 0 && (
+                <Collapsible.Panel className={cn("data-closed:hidden", !showHpp && "hidden")}>
+                  <dl className="space-y-3 text-sm">
+                    {hppDetails.map(([label, amount]) => (
+                      <div
+                        key={label}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2"
+                      >
+                        <dt className="wrap-anywhere text-muted-foreground">
+                          {label}
+                        </dt>
+                        <dd className="text-right font-medium tabular-nums">
+                          {formatCurrency(amount)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Collapsible.Panel>
+              )}
             </div>
-          </div>}
+          )}
         </div>
       </Collapsible.Root>
       <div className="flex min-w-0 flex-col">

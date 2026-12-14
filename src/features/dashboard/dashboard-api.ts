@@ -46,7 +46,15 @@ const summary = z.object({
     previous_start_date: z.iso.date(),
     previous_end_date: z.iso.date(),
   }),
-  kpi: z.object({ revenue: metric, trx_count: metric, items_sold: metric, aov: metric }).optional(),
+  kpi: z.object({
+    revenue: metric,
+    trx_count: metric,
+    items_sold: metric,
+    aov: metric,
+    hpp: metric.optional(),
+    gross_profit: metric.optional(),
+    hpp_coverage: z.object({ trx_with_hpp: amount, trx_total: amount }).optional(),
+  }).optional(),
   revenue: chart.extend({
     chart_start_date: z.iso.date(),
     chart_end_date: z.iso.date(),

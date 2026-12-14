@@ -11,13 +11,20 @@ export function DashboardKpis({
   comparisonLabel: string;
   comparisonDates: string;
 }) {
+  const visibleMetrics = dashboardMetrics.filter(({ key }) => metrics[key] !== undefined);
+
   return (
     <dl
       aria-label="Metrik penjualan"
-      className="grid grid-cols-2 gap-3 md:grid-cols-4"
+      className={cn(
+        "grid grid-cols-2 gap-3",
+        visibleMetrics.length > 4 ? "md:grid-cols-3" : "md:grid-cols-4",
+      )}
     >
-      {dashboardMetrics.map(({ key, label, format }) => {
-        const { value, previous, grow } = metrics[key];
+      {visibleMetrics.map(({ key, label, format }) => {
+        const entry = metrics[key];
+        if (!entry) return null;
+        const { value, previous, grow } = entry;
         const change = Number.parseFloat(grow.trim().replace(",", "."));
         return (
           <div key={key} className="bento-surface space-y-2 p-3 sm:p-4">
@@ -42,6 +49,7 @@ export function DashboardKpis({
               </span>{" "}
               {comparisonLabel}
             </dd>
+            
           </div>
         );
       })}

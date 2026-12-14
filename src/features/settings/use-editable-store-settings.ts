@@ -6,7 +6,7 @@ import { refreshCashSessionData } from "@/features/cash-session/cash-session-que
 import { settingsUrl, useStoreSettings, type StoreSettings } from "./store-settings-query";
 import { request } from "@/lib/api";
 
-type SettingsPatch = Partial<Pick<StoreSettings, "shift" | "ppn" | "hpp" | "cash_tolerance" | "payment">>;
+type SettingsPatch = Partial<Pick<StoreSettings, "shift" | "ppn" | "hpp_enabled" | "cash_tolerance" | "payment">>;
 type SettingsUpdate = (current: StoreSettings) => SettingsPatch;
 type QrisUpload = { file: File; paymentCode: string };
 export type SaveStoreSettings = (change: SettingsUpdate, upload?: QrisUpload) => Promise<void>;
@@ -74,17 +74,18 @@ export function useEditableStoreSettings(allowEmptySettings = false) {
       }
 
       await queryClient.cancelQueries({ queryKey, exact: true });
-      if (!patch.hpp) queryClient.setQueryData(queryKey, { ...current, ...patch, ...response.data });
+      const updatingHpp = patch.hpp_enabled !== undefined;
+      if (!updatingHpp) queryClient.setQueryData(queryKey, { ...current, ...patch, ...response.data });
       if (patch.shift || patch.cash_tolerance !== undefined) refreshCashSessionData(queryClient);
       const paymentStoreId = response.data?.store_id || account?.store?.id || account?.event_id || current.store_id;
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey, exact: true }, { throwOnError: !!patch.hpp }),
+        queryClient.invalidateQueries({ queryKey, exact: true }, { throwOnError: updatingHpp }),
         ...(patch.payment || patch.ppn || upload
           ? [queryClient.invalidateQueries({ queryKey: paymentMethodsKey(paymentStoreId) })]
           : []),
         ...(patch.payment ? [queryClient.invalidateQueries({ queryKey: ["transactions", queryKey[2]] })] : []),
       ]);
-      if (patch.hpp && queryClient.getQueryData<StoreSettings | null>(queryKey)?.hpp?.is_active !== patch.hpp.is_active) {
+      if (updatingHpp && queryClient.getQueryData<StoreSettings | null>(queryKey)?.hpp_enabled !== patch.hpp_enabled) {
         throw new Error("Status HPP belum tersimpan di server.");
       }
     },

@@ -24,7 +24,7 @@ interface ProductRecord extends ProductOrderingRecord {
   product_img: string;
   product_name: string;
   product_price: string | number;
-  use_hpp?: boolean | string | number | null;
+  product_hpp?: string | number | null;
   hpp?: string | number | null;
   product_description: string;
   discount_type: string;
@@ -84,8 +84,6 @@ export function mapProductRecord(
   let useStock: boolean | undefined = withoutStock ? false : undefined;
   if (stockSetting === "true" || stockSetting === "1") useStock = true;
   if (stockSetting === "false" || stockSetting === "0") useStock = false;
-  const hppSetting = String(record.use_hpp ?? "").trim().toLowerCase();
-  const useHpp = hppSetting === "true" || hppSetting === "1";
   const discountTypes: Record<string, string> = {
     none: "Tanpa diskon",
     fixed: "Nominal",
@@ -98,12 +96,12 @@ export function mapProductRecord(
     const parsed = Number(value);
     return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
   };
+  const hppValue = record.product_hpp ?? record.hpp;
   return {
     id: record.product_sku,
     title: record.product_name.trim(),
     price: number(record.product_price),
-    ...(hppSetting && { useHpp }),
-    ...(useHpp && record.hpp != null && { hpp: number(record.hpp) }),
+    ...(hppValue != null && String(hppValue).trim() !== "" && { hpp: number(hppValue) }),
     category:
       record.product_category || record.product_category_name || "Lainnya",
     categoryName: record.product_category_name || undefined,
@@ -290,7 +288,6 @@ export interface SaveProductInput {
   image: File | null;
   name: string;
   price: string;
-  useHpp?: boolean;
   hpp?: string;
   description: string;
   discount: string;
@@ -317,9 +314,8 @@ export async function saveProduct(input: SaveProductInput): Promise<string> {
   else data.set("img", "");
   data.set("name", input.name);
   data.set("price", input.price);
-  if (input.useHpp !== undefined) {
-    data.set("use_hpp", String(input.useHpp));
-    data.set("hpp", input.useHpp ? input.hpp ?? "" : "0");
+  if (input.hpp !== undefined) {
+    data.set("hpp", input.hpp);
   }
   data.set("description", input.description);
   data.set("discount", discountType === "none" ? "0" : input.discount || "0");

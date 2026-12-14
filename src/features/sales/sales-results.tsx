@@ -33,7 +33,7 @@ export function SalesResults({
   onReset: () => void;
 }) {
   const { query } = useStoreSettings();
-  const hppEnabled = query.data?.hpp?.is_active ?? true;
+  const hppEnabled = query.data?.hpp_enabled ?? summary?.hpp !== undefined;
   const summaryCards = (
     <SalesSummaryCards
       key={String(hppEnabled)}

@@ -52,13 +52,26 @@ export interface Sale {
   items: SaleItem[]
 }
 
+export interface SalesCashSummary {
+  received?: number
+  change?: number
+  refund?: number
+  net?: number
+  changeWithoutNominal?: number
+}
+
 export interface SalesSummary {
   transactions: number
   productsSold: number
   total: number
+  received?: number
   change: number
+  cashIn?: number
+  hpp?: number
+  profit?: number
+  summaryStatus?: string
   paymentTotals: Record<string, number>
-  cash?: { received?: number; change?: number }
+  cash?: SalesCashSummary
   statusBreakdown?: SalesStatusBreakdown
   salesPromotions?: { name: string; total: number }[]
 }

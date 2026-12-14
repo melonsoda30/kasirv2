@@ -25,6 +25,13 @@ export interface UserRecord {
   user_email?: string;
   user_phone?: string;
   user_address?: string;
+  needs_payment?: boolean;
+  user_license_key?: string | null;
+  user_license_status?: string | null;
+  user_license_label?: string | null;
+  user_license_expires_at?: string | null;
+  user_license_plan?: string | null;
+  user_last_payment?: string | null;
 }
 
 export type UserFields = {
@@ -101,6 +108,12 @@ const messages = {
 
 export function userDisplayName(user: UserRecord) {
   return user.user_fullname || user.user_username || user.user_id;
+}
+
+export function hasActiveUserLicense(
+  user: Pick<UserRecord, "user_license_status">,
+) {
+  return user.user_license_status?.trim().toLowerCase() === "active";
 }
 
 export { isAdminAccount as canManageUsers };
@@ -220,7 +233,10 @@ export function useUsers(enabled = true) {
   });
 }
 
-export function useCashierStatus(userId: string, { poll = false } = {}) {
+export function useCashierStatus(
+  userId: string,
+  { enabled = true, poll = false } = {},
+) {
   const session = useAuthStore((state) => state.session);
   return useQuery({
     queryKey: [
@@ -231,7 +247,10 @@ export function useCashierStatus(userId: string, { poll = false } = {}) {
     ],
     queryFn: ({ signal }) => fetchCashierStatus(userId, signal),
     enabled:
-      !!session?.token && isAdminAccount(session.account) && !!userId.trim(),
+      enabled &&
+      !!session?.token &&
+      isAdminAccount(session.account) &&
+      !!userId.trim(),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return poll && (!status || status === "pending") ? 5_000 : false;

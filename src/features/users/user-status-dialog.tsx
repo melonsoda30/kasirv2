@@ -5,7 +5,7 @@ import {
   Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { CashierPaymentDetails } from "./cashier-payment-details";
-import { readCashierPayment, useChangeUser, userDisplayName, type useCashierStatus, type UserRecord } from "./users-api";
+import { hasActiveUserLicense, readCashierPayment, useChangeUser, userDisplayName, type useCashierStatus, type UserRecord } from "./users-api";
 
 export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
   user: UserRecord;
@@ -16,6 +16,8 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
   const queryClient = useQueryClient();
   const change = useChangeUser();
   const deactivating = user.user_status === "active";
+  const licenseActive = hasActiveUserLicense(user);
+  const directStatusChange = deactivating || licenseActive;
   const label = deactivating ? "Nonaktifkan" : "Aktifkan";
   const StatusIcon = deactivating ? UserRoundX : UserRoundCheck;
   const name = userDisplayName(user);
@@ -27,9 +29,9 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
     if (change.isPending) return;
     if (next) {
       change.reset();
-      if (!deactivating) void cashierStatus.refetch();
+      if (!directStatusChange) void cashierStatus.refetch();
     }
-    if (!next && !deactivating && activated) {
+    if (!next && !directStatusChange && activated) {
       void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
     }
     setOpen(next);
@@ -46,39 +48,41 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
         <DialogHeader>
           <DialogTitle>
             {deactivating && "Nonaktifkan pengguna?"}
-            {!deactivating && activated && "Pembayaran selesai"}
-            {!deactivating && !activated && "Tagihan pengguna"}
+            {!deactivating && licenseActive && "Aktifkan pengguna?"}
+            {!directStatusChange && activated && "Pembayaran selesai"}
+            {!directStatusChange && !activated && "Tagihan pengguna"}
           </DialogTitle>
           <DialogDescription>
             {deactivating && `${name} akan kehilangan akses login.`}
-            {!deactivating && activated && `Akun ${name} sudah aktif.`}
-            {!deactivating && !activated && (statusMessage || `Pembayaran untuk mengaktifkan akun ${name}.`)}
+            {!deactivating && licenseActive && `${name} akan dapat login kembali.`}
+            {!directStatusChange && activated && `Akun ${name} sudah aktif.`}
+            {!directStatusChange && !activated && (statusMessage || `Pembayaran untuk mengaktifkan akun ${name}.`)}
           </DialogDescription>
         </DialogHeader>
         {change.error && (
           <DialogBody><p role="alert" className="text-destructive">{change.error.message}</p></DialogBody>
         )}
-        {deactivating && (
+        {directStatusChange && (
           <DialogFooter>
             <Button type="button" variant="outline" disabled={change.isPending} onClick={() => setOpen(false)}>Batal</Button>
-            <Button type="button" variant="destructive" loading={change.isPending}
+            <Button type="button" variant={deactivating ? "destructive" : "default"} loading={change.isPending}
               onClick={() => {
                 if (change.isPending) return;
                 change.mutate({
-                  action: "status_user", userId: user.user_id, status: "noactive",
+                  action: "status_user", userId: user.user_id, status: deactivating ? "noactive" : "active",
                 }, { onSuccess: () => setOpen(false) });
               }}>
               {label}
             </Button>
           </DialogFooter>
         )}
-        {!deactivating && activated && (
+        {!directStatusChange && activated && (
           <DialogFooter><Button type="button" onClick={() => openDialog(false)}>Selesai</Button></DialogFooter>
         )}
-        {!deactivating && !activated && !payment && cashierStatus.isFetching && (
+        {!directStatusChange && !activated && !payment && cashierStatus.isFetching && (
           <DialogBody><p role="status">Memuat tagihan pengguna…</p></DialogBody>
         )}
-        {!deactivating && !activated && !payment && !cashierStatus.isFetching && cashierStatus.isError && (
+        {!directStatusChange && !activated && !payment && !cashierStatus.isFetching && cashierStatus.isError && (
           <>
             <DialogBody><p role="alert" className="text-destructive">{cashierStatus.error.message}</p></DialogBody>
             <DialogFooter>
@@ -86,10 +90,10 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
             </DialogFooter>
           </>
         )}
-        {!deactivating && !activated && payment && (
+        {!directStatusChange && !activated && payment && (
           <CashierPaymentDetails payment={payment} close={() => openDialog(false)} />
         )}
-        {!deactivating && !activated && !cashierStatus.isFetching && cashierStatus.isSuccess && !payment && (
+        {!directStatusChange && !activated && !cashierStatus.isFetching && cashierStatus.isSuccess && !payment && (
           <DialogBody><p>Tagihan pembayaran belum tersedia.</p></DialogBody>
         )}
       </DialogContent>

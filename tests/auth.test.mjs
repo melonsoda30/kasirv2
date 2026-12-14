@@ -669,19 +669,24 @@ test('an exhausted trial opens the notice once after each login', () => {
 })
 
 test('list_user returns user IDs and store assignments for cashiers and administrators', async () => {
-  const { fetchUsers } = await import('../src/features/users/users-api.ts')
+  const { fetchUsers, hasActiveUserLicense } = await import('../src/features/users/users-api.ts')
   const cashier = {
     user_store_name: 'Bazar Kemang 2026', user_store_id: 'EVT-001', user_branch_id: 'BC-002',
     user_fullname: 'Kasir Kemang Loka 2', user_id: '3', user_username: 'kasir02',
     user_email: 'kasir02@kasir.test', user_phone: '081300000000', user_address: 'Jl. Kemang Raya No. 12',
     user_foto: '../data-assets/upload/users/profile.jpg', user_level: 'Kasir', user_level_slug: 'kasir',
     user_role: 'kasir', user_status: 'active', is_cashier: true,
+    needs_payment: false, user_license_key: 'KSR-2026-001', user_license_status: 'active',
+    user_license_label: 'Aktif', user_license_expires_at: '2027-01-11',
+    user_license_plan: 'KASIR-1M', user_last_payment: 'paid',
   }
   const owner = {
     ...cashier, user_id: '1', user_fullname: 'Owner Bazar Kemang', user_branch_id: 'all',
     user_username: 'admin', user_level: 'Administrator', user_level_slug: 'administrator',
-    user_role: 'admin', is_cashier: false,
+    user_role: 'admin', is_cashier: false, user_license_status: 'pending',
   }
+  assert.equal(hasActiveUserLicense(cashier), true)
+  assert.equal(hasActiveUserLicense(owner), false)
   const signal = new AbortController().signal
   let data = [cashier, owner]
   api.defaults.adapter = async (config) => {
@@ -1497,12 +1502,12 @@ test('add and edit products send store IDs, discounts, binary images and stock s
   await saveProduct({ ...input, menuId: 'PE00048', useStock: false, stockQuantity: '' })
   assert.equal(sent.data.get('use_stock'), 'false')
   assert.equal(sent.data.get('stock_qty'), '')
-  await saveProduct({ ...input, useHpp: true, hpp: '3500' })
-  assert.equal(sent.data.get('use_hpp'), 'true')
+  await saveProduct({ ...input, hpp: '3500' })
+  assert.equal(sent.data.has('use_hpp'), false)
   assert.equal(sent.data.get('hpp'), '3500')
-  await saveProduct({ ...input, menuId: 'PE00048', useHpp: false, hpp: '3500' })
-  assert.equal(sent.data.get('use_hpp'), 'false')
-  assert.equal(sent.data.get('hpp'), '0')
+  await saveProduct({ ...input, menuId: 'PE00048' })
+  assert.equal(sent.data.has('use_hpp'), false)
+  assert.equal(sent.data.has('hpp'), false)
   const menu = { product_sku: '1', product_name: 'Test', status: 'active', product_price: 100, discount: 10 }
   assert.equal(mapProductRecord({ ...menu, discount_type: 'percent' }).discountType, 'Persentase (%)')
   assert.equal(mapProductRecord({ ...menu, discount_type: 'fixed' }).discountType, 'Nominal')
@@ -1512,15 +1517,11 @@ test('add and edit products send store IDs, discounts, binary images and stock s
   assert.equal(mapProductRecord({ ...menu, stock_qty: '12' }).stock, 12)
   assert.equal(mapProductRecord({ ...menu, use_stock: false, stock_qty: 10 }).useStock, false)
   assert.equal(mapProductRecord({ ...menu, use_stock: 'true', stock_qty: null }).useStock, true)
-  const form = { store: 'store-0328', category: 'satuan', title: 'Test', price: '100000', photo: '', discount: '10', discountType: 'Persentase (%)', description: '', useHpp: false, hpp: '' }
-  assert.equal(mapProductRecord({ ...menu, use_hpp: '0' }).useHpp, false)
-  const hppProduct = mapProductRecord({ ...menu, use_hpp: '1', hpp: '3500' })
-  assert.equal(hppProduct.useHpp, true)
+  const form = { store: 'store-0328', category: 'satuan', title: 'Test', price: '100000', photo: '', discount: '10', discountType: 'Persentase (%)', description: '', hpp: '' }
+  assert.equal(mapProductRecord({ ...menu, product_hpp: null, hpp: null }).hpp, undefined)
+  const hppProduct = mapProductRecord({ ...menu, product_hpp: '3500' })
   assert.equal(hppProduct.hpp, 3500)
-  const hppForm = { ...form, useStock: false, stock: '', useHpp: true }
-  assert.equal(productSchema.safeParse(hppForm).success, false)
-  assert.equal(productSchema.safeParse({ ...hppForm, hpp: '-1' }).success, false)
-  assert.ok(productSchema.safeParse({ ...hppForm, hpp: '0' }).success)
+  assert.ok(productSchema.safeParse({ ...form, useStock: false, stock: '', hpp: '0' }).success)
   assert.ok(productSchema.safeParse({ ...form, useStock: false, stock: '' }).success)
   assert.ok(productSchema.safeParse({ ...form, useStock: true, stock: '0' }).success)
   assert.ok(productSchema.safeParse({ ...form, useStock: false, stock: '', discount: '100' }).success)
@@ -1803,7 +1804,7 @@ test('transaction mapping uses server aggregates, Jakarta dates, payment names a
   assert.deepEqual(mapped.summary, {
     transactions: 129, productsSold: 364, total: 20363000, change: 150000,
     paymentTotals: { QRIS: 19358000, Tunai: 1005000 },
-    cash: { received: 150000, change: 44000 },
+    cash: { received: 150000, change: 44000, refund: 0, net: 106000, changeWithoutNominal: 0 },
   })
   assert.equal(mapped.sales[0].occurredAt, '2026-11-01T20:22:00+07:00')
   assert.equal(mapped.sales[0].status, 'complete')
@@ -1816,6 +1817,28 @@ test('transaction mapping uses server aggregates, Jakarta dates, payment names a
   assert.deepEqual(mapTransactionList({
     summary: [], data_trx: [], cash: { received: '0', change: 0 },
   }).summary.cash, { received: 0, change: 0 })
+  assert.deepEqual(mapTransactionList({
+    summary: {
+      transaction: [{ title: 'transaction', value: 2 }, { title: 'items', value: 2 }],
+      summary: [
+        { title: 'sellings', value: 22200 }, { title: 'received', value: 22200 },
+        { title: 'changes', value: 0 }, { title: 'cash_in', value: 22200 },
+        { title: 'hpp', value: 9000 }, { title: 'profit', value: 11000 },
+      ],
+      payments: [{ title: 'CASH', value: 22200, received: 22200, change: 0, cash_in: 22200 }],
+      'sales-promotion': [],
+    },
+    summary_status: 'completed+refund_partial',
+    cash: { received: 22200, change: 0, refund: 0, net: 22200, change_without_nominal: 0 },
+    paging: { limit: 25, returned: 2, has_more: false, next_cursor: '' },
+    data_trx: [],
+  }).summary, {
+    transactions: 2, productsSold: 2, total: 22200, received: 22200, change: 0,
+    cashIn: 22200, hpp: 9000, profit: 11000, summaryStatus: 'completed+refund_partial',
+    paymentTotals: { Tunai: 22200 },
+    cash: { received: 22200, change: 0, refund: 0, net: 22200, changeWithoutNominal: 0 },
+    salesPromotions: [],
+  })
   assert.deepEqual(mapTransactionList([]), {
     sales: [], summary: { transactions: 0, productsSold: 0, total: 0, change: 0, paymentTotals: {} },
   })

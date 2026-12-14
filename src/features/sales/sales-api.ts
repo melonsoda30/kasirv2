@@ -243,6 +243,10 @@ export function mapTransactionList(response: TransactionListResponse | null, all
   if (Array.isArray(summaryData)) return { sales, summary: { ...summarizeSales(sales), ...statusSummary, ...cashSummary }, ...paging };
   const value = (entries: SummaryEntry[], title: string) =>
     amount(entries.find((entry) => entry.title === title)?.value ?? 0);
+  const optionalValue = (entries: SummaryEntry[], title: string) =>
+    optionalAmount(entries.find((entry) => entry.title === title)?.value);
+  const hpp = optionalValue(summaryData.summary, "hpp");
+  const profit = optionalValue(summaryData.summary, "profit");
   const promotions = summaryData["sales-promotion"];
   const paymentTotals: [string, number][] = [];
   for (const entry of summaryData.payments) {
@@ -255,6 +259,8 @@ export function mapTransactionList(response: TransactionListResponse | null, all
     productsSold: value(summaryData.transaction, "items"),
     total: value(summaryData.summary, "sellings"),
     change: value(summaryData.summary, "changes"),
+    ...(hpp !== undefined && { hpp }),
+    ...(profit !== undefined && { profit }),
     paymentTotals: Object.fromEntries(paymentTotals),
     ...cashSummary,
     ...statusSummary,
