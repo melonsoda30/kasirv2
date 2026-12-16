@@ -1,6 +1,7 @@
 import { ProductPrice } from "./product-price";
 import { useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Ellipsis, Package } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ export function ProductImage({
   detail?: boolean;
   showActiveStatus?: boolean;
 }) {
+  const { t } = useTranslation();
   const source =
     versionImageUrl(product.photo, product.photoVersion) ||
     (product.image
@@ -79,7 +81,7 @@ export function ProductImage({
       />
       {!detail && outOfStock && (
         <StatusBadge tone="danger" className="absolute top-2 left-2">
-          Habis
+          {t("products.outOfStockBadge")}
         </StatusBadge>
       )}
       {showActiveStatus && !detail && !outOfStock && (
@@ -90,8 +92,8 @@ export function ProductImage({
             product.active && "bg-background/95 text-foreground",
           )}
         >
-          {!product.active && "Nonaktif"}
-          {product.active && "Aktif"}
+          {!product.active && t("products.inactive")}
+          {product.active && t("products.active")}
         </span>
       )}
     </div>
@@ -99,26 +101,27 @@ export function ProductImage({
 }
 
 function Stock({ product }: { product: Product }) {
+  const { t } = useTranslation();
   if (product.useStock === false)
     return (
-      <span className="shrink-0 text-xs text-muted-foreground">Tanpa stok</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{t("products.noStock")}</span>
     );
   if (product.stock <= 0)
     return (
       <StatusBadge tone="danger" className="shrink-0">
-        Stok habis
+        {t("products.stockEmpty")}
       </StatusBadge>
     );
   if (product.active && isLowStockQuantity(product.stock)) {
     return (
       <StatusBadge tone="warning" className="shrink-0">
-        Hampir habis · {product.stock}
+        {t("products.lowStock", { stock: product.stock })}
       </StatusBadge>
     );
   }
   return (
     <span className="shrink-0 text-xs text-muted-foreground">
-      {product.stock} tersisa
+      {t("products.stockLeft", { stock: product.stock })}
     </span>
   );
 }
@@ -132,6 +135,7 @@ export function ProductCard({
   branchName?: string;
   onUpdate: (product: Product) => void;
 }) {
+  const { t } = useTranslation();
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [drawerContainer, setDrawerContainer] = useState<HTMLDivElement | null>(
     null,
@@ -150,7 +154,7 @@ export function ProductCard({
         ? error.response?.data?.msg
         : error.message;
       toast.error(
-        message || "Gagal mengubah status produk. Silakan coba lagi.",
+        message || t("products.statusUpdateError"),
       );
     },
     onSuccess: (message, active) => {
@@ -174,7 +178,11 @@ export function ProductCard({
         <button
           type="button"
           className="flex h-full w-full cursor-pointer flex-col rounded-2xl text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Lihat detail ${product.title}${branchName ? ` di ${branchName}` : ""}`}
+          aria-label={
+            branchName
+              ? t("products.viewDetailBranch", { title: product.title, branch: branchName })
+              : t("products.viewDetail", { title: product.title })
+          }
           aria-describedby={stockId}
         >
           <div className="w-full">
@@ -214,7 +222,7 @@ export function ProductCard({
             <Stock product={product} />
           </div>
           <DrawerDescription className="leading-6 whitespace-pre-wrap wrap-break-words">
-            {product.description || "Belum ada deskripsi."}
+            {product.description || t("products.noDescription")}
           </DrawerDescription>
         </DrawerBody>
         <DrawerFooter>
@@ -225,7 +233,7 @@ export function ProductCard({
                 params={{ productId: product.id }}
                 search={{ branch: product.branchId || undefined }}
               >
-                Edit produk
+                {t("products.editTitle")}
               </Link>
             </Button>
             <ProductCopyDrawer product={product} />
@@ -243,7 +251,7 @@ export function ProductCard({
                     variant="outline"
                     size="icon"
                     className="size-11"
-                    aria-label="Opsi produk"
+                    aria-label={t("products.optionsAria")}
                     disabled={statusMutation.isPending}
                   >
                     <Ellipsis aria-hidden="true" />
@@ -264,7 +272,7 @@ export function ProductCard({
                       className="flex min-h-9 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-highlighted:bg-muted"
                       onSelect={() => setStatusDialogOpen(true)}
                     >
-                      {product.active ? "Nonaktifkan" : "Aktifkan"}
+                      {product.active ? t("products.deactivate") : t("products.activate")}
                     </DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
@@ -279,12 +287,16 @@ export function ProductCard({
                 <DialogHeader>
                   <DialogTitle>
                     {product.active
-                      ? "Nonaktifkan produk?"
-                      : "Aktifkan produk?"}
+                      ? t("products.deactivateConfirmTitle")
+                      : t("products.activateConfirmTitle")}
                   </DialogTitle>
                   <DialogDescription>
-                    Status {product.title} akan diubah menjadi{" "}
-                    {product.active ? "nonaktif" : "aktif"}.
+                    {t("products.statusConfirmDesc", {
+                      title: product.title,
+                      status: product.active
+                        ? t("products.inactive").toLowerCase()
+                        : t("products.active").toLowerCase(),
+                    })}
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -294,7 +306,7 @@ export function ProductCard({
                       variant="outline"
                       disabled={statusMutation.isPending}
                     >
-                      Batal
+                      {t("products.cancel")}
                     </Button>
                   </DialogClose>
                   <Button
@@ -306,7 +318,7 @@ export function ProductCard({
                         statusMutation.mutate(!product.active);
                     }}
                   >
-                    {product.active ? "Nonaktifkan" : "Aktifkan"}
+                    {product.active ? t("products.deactivate") : t("products.activate")}
                   </Button>
                 </DialogFooter>
               </DialogContent>

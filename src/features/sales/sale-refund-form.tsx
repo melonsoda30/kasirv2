@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { InputNominal } from "@/components/input-nominal";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -7,10 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isValidPartialRefund, type TransactionRefund } from "@/features/orders/payment-details";
 import { formatCurrency } from "@/lib/currency";
 
-const refundOptions = [
-  { mode: "full", label: "Refund penuh" },
-  { mode: "partial", label: "Refund parsial" },
-] as const;
+const refundModes = ["full", "partial"] as const;
 
 export function SaleRefundForm({ total, available, busy, onBack, onContinue }: {
   total: number;
@@ -19,12 +17,17 @@ export function SaleRefundForm({ total, available, busy, onBack, onContinue }: {
   onBack: () => void;
   onContinue: (refund: TransactionRefund) => void;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const formId = `${id}-form`;
   const nominalId = `${id}-nominal`;
   const helpId = `${id}-nominal-help`;
   const reasonId = `${id}-reason`;
-  const [mode, setMode] = useState<(typeof refundOptions)[number]["mode"]>();
+  const [mode, setMode] = useState<(typeof refundModes)[number]>();
+  const refundOptions = [
+    { mode: "full", label: t("sales.refund.full") },
+    { mode: "partial", label: t("sales.refund.partial") },
+  ] as const;
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const nominal = Number(amount);
@@ -40,11 +43,11 @@ export function SaleRefundForm({ total, available, busy, onBack, onContinue }: {
         onContinue(mode === "partial" ? { isPartial: true, nominal, reason: refundReason } : { isPartial: false, reason: refundReason });
       }}>
         <dl className="bento-surface flex flex-wrap items-baseline justify-between gap-2 p-3">
-          <dt className="text-muted-foreground">Total pembayaran</dt>
+          <dt className="text-muted-foreground">{t("sales.refund.totalPayment")}</dt>
           <dd className="font-semibold tabular-nums">{formatCurrency(total, 2)}</dd>
         </dl>
         <fieldset disabled={busy} className="min-w-0 space-y-2">
-          <legend className="mb-2 font-medium">Jenis refund</legend>
+          <legend className="mb-2 font-medium">{t("sales.refund.typeLabel")}</legend>
           <div className="flex flex-wrap gap-2">
             {refundOptions.map((option) => (
               <label key={option.mode} className={buttonVariants({
@@ -67,7 +70,7 @@ export function SaleRefundForm({ total, available, busy, onBack, onContinue }: {
         </fieldset>
         {mode === "partial" && (
           <div className="space-y-2">
-            <label htmlFor={nominalId} className="block font-medium">Nominal refund</label>
+            <label htmlFor={nominalId} className="block font-medium">{t("sales.refund.amountLabel")}</label>
             <InputNominal
               id={nominalId}
               value={amount}
@@ -79,12 +82,12 @@ export function SaleRefundForm({ total, available, busy, onBack, onContinue }: {
               aria-describedby={helpId}
             />
             <p id={helpId} className="text-xs text-muted-foreground">
-              Masukkan nominal lebih dari Rp0 dan di bawah {formatCurrency(total, 2)}.
+              {t("sales.refund.amountHelp", { total: formatCurrency(total, 2) })}
             </p>
           </div>
         )}
         <div className="space-y-2">
-          <label htmlFor={reasonId} className="block font-medium">Alasan refund (wajib)</label>
+          <label htmlFor={reasonId} className="block font-medium">{t("sales.refund.reasonLabel")}</label>
           <Textarea
             id={reasonId}
             name="refund_reason"
@@ -98,8 +101,8 @@ export function SaleRefundForm({ total, available, busy, onBack, onContinue }: {
       </form>
       <DrawerFooter>
         <div className="modal-actions">
-          <Button type="button" variant="outline" disabled={busy} onClick={onBack}>Kembali</Button>
-          <Button type="submit" form={formId} disabled={!canContinue}>Lanjutkan</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={onBack}>{t("sales.refund.back")}</Button>
+          <Button type="submit" form={formId} disabled={!canContinue}>{t("sales.refund.continue")}</Button>
         </div>
       </DrawerFooter>
     </>

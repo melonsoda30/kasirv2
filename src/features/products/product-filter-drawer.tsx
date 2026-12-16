@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,12 +14,6 @@ import {
 import type { ProductFilters } from "./product-filters";
 import type { Branch } from "@/features/auth/auth-store";
 
-const statuses = [
-  { value: "all", label: "Semua" },
-  { value: "active", label: "Aktif" },
-  { value: "inactive", label: "Nonaktif" },
-] as const;
-
 export function ProductFilterDrawer({
   filters,
   stores,
@@ -30,9 +25,15 @@ export function ProductFilterDrawer({
   hideStore?: boolean;
   onSave: (filters: ProductFilters) => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
   const active = (!hideStore && filters.store !== "all") || filters.status !== "all";
+  const statuses = [
+    { value: "all", label: t("products.all") },
+    { value: "active", label: t("products.active") },
+    { value: "inactive", label: t("products.inactive") },
+  ] as const;
 
   return (
     <Drawer
@@ -47,7 +48,7 @@ export function ProductFilterDrawer({
           variant="outline"
           size="icon"
           type="button"
-          aria-label={active ? "Filter produk, filter aktif" : "Filter produk"}
+          aria-label={active ? t("products.filterActiveAria") : t("products.filterAria")}
           className="relative"
         >
           <SlidersHorizontal aria-hidden="true" />
@@ -58,15 +59,15 @@ export function ProductFilterDrawer({
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Filter produk</DrawerTitle>
+          <DrawerTitle>{t("products.filterTitle")}</DrawerTitle>
         </DrawerHeader>
         <DrawerBody className="space-y-6">
           {!hideStore && (
             <fieldset className="min-w-0 space-y-3">
-              <legend className="mb-2 text-sm font-medium">Store</legend>
+              <legend className="mb-2 text-sm font-medium">{t("products.storeLegend")}</legend>
               <div className="flex flex-wrap gap-2">
                 {[
-                  { value: "all", label: "Semua" },
+                  { value: "all", label: t("products.all") },
                   ...stores.map(({ id, name }) => ({ value: id, label: name })),
                 ].map(({ value, label }) => (
                   <Button
@@ -87,7 +88,7 @@ export function ProductFilterDrawer({
             </fieldset>
           )}
           <fieldset className="min-w-0 space-y-3">
-            <legend className="mb-2 text-sm font-medium">Status</legend>
+            <legend className="mb-2 text-sm font-medium">{t("products.statusLegend")}</legend>
             <div className="flex flex-wrap gap-2">
               {statuses.map(({ value, label }) => (
                 <Button
@@ -115,7 +116,7 @@ export function ProductFilterDrawer({
               setOpen(false);
             }}
           >
-            Simpan
+            {t("products.save")}
           </Button>
         </DrawerFooter>
       </DrawerContent>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CatalogSkeleton } from "@/components/ui/skeleton";
@@ -19,6 +20,7 @@ import {
 } from "./product-filters";
 
 export function ProductsPage() {
+  const { t } = useTranslation();
   const branchId = useAuthStore((state) => getAdminBranch(state.session)?.id);
   const defaultCatalog = useProductCatalog(branchId);
   const account = useAuthStore((state) => state.session?.account);
@@ -64,15 +66,15 @@ export function ProductsPage() {
     <>
       <header className="products-toolbar sticky top-0 z-20 w-full border-b bg-background pt-[env(safe-area-inset-top)]">
         <div className="page-gutter flex h-12 items-center justify-between gap-2">
-          <h1 className="min-w-0 text-lg font-semibold tracking-tight">Produk</h1>
+          <h1 className="min-w-0 text-lg font-semibold tracking-tight">{t("products.title")}</h1>
           <div className="min-w-0 max-w-[45%] empty:hidden"><AdminBranchSwitcher /></div>
         </div>
         <div className="page-gutter flex h-12 gap-2">
           <div className="min-w-0 flex-1">
             <Input
               type="search"
-              aria-label="Cari produk"
-              placeholder="Cari produk..."
+              aria-label={t("products.searchAria")}
+              placeholder={t("products.searchPlaceholder")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -85,7 +87,7 @@ export function ProductsPage() {
             onOrderSave={() => setSort(defaultProductSort)}
           />
           <Button asChild size="icon" className="size-12">
-            <Link to="/produk/tambah" aria-label="Tambah produk">
+            <Link to="/produk/tambah" aria-label={t("products.addTitle")}>
               <Plus size={18} aria-hidden="true" />
             </Link>
           </Button>
@@ -99,7 +101,7 @@ export function ProductsPage() {
           onFiltersChange={setFilters}
           onSortChange={setSort}
         >
-          <div role="group" aria-label="Kategori produk" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+          <div role="group" aria-label={t("products.categoriesAria")} className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
             <Button
               type="button"
               size="sm"
@@ -108,7 +110,7 @@ export function ProductsPage() {
               onClick={() => setCategory(null)}
               variant={category === null ? "default" : "outline"}
             >
-              Semua {category === null && `(${products.length})`}
+              {t("products.all")} {category === null && `(${products.length})`}
             </Button>
             {[...availableCategories].map(([slug, name]) => (
               <Button
@@ -133,8 +135,8 @@ export function ProductsPage() {
         {catalog.isPending && <CatalogSkeleton />}
         {!catalog.isPending && catalog.isError && (
           <div role="alert" className="space-y-3 py-16 text-center">
-            <p className="text-sm">Gagal memuat produk. Silakan coba lagi.</p>
-            <Button type="button" variant="outline" onClick={() => void catalog.refetch()} loading={catalog.isFetching}>Coba lagi</Button>
+            <p className="text-sm">{t("products.loadError")}</p>
+            <Button type="button" variant="outline" onClick={() => void catalog.refetch()} loading={catalog.isFetching}>{t("products.retry")}</Button>
           </div>
         )}
         {catalog.isSuccess && products.length > 0 && (
@@ -158,9 +160,9 @@ export function ProductsPage() {
           <div className="flex flex-col items-center gap-2 py-16 text-center">
             <Search size={32} className="text-zinc-300" aria-hidden="true" />
             <div>
-              <h2 className="font-medium">Produk tidak ditemukan</h2>
+              <h2 className="font-medium">{t("products.emptyTitle")}</h2>
               <p className="text-sm text-zinc-500">
-                Coba kata kunci, kategori, atau filter lainnya.
+                {t("products.emptyDescription")}
               </p>
             </div>
             <Button
@@ -172,7 +174,7 @@ export function ProductsPage() {
                 setFilters(defaultProductFilters);
               }}
             >
-              <X size={16} aria-hidden="true" /> Reset pencarian
+              <X size={16} aria-hidden="true" /> {t("products.resetSearch")}
             </Button>
           </div>
         )}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { CollapsiblePageHeader } from "@/components/collapsible-page-header";
 import { AdminBranchSwitcher } from "@/features/auth/admin-branch-drawer";
 import { CashSessionControl } from "@/features/cash-session/cash-session-control";
@@ -16,9 +17,10 @@ export function SalesHeader({
   showCashSession: boolean;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   if (userScoped) {
     return (
-      <CollapsiblePageHeader title="Detail pengguna" backTo="/users">
+      <CollapsiblePageHeader title={t("sales.userDetailTitle")} backTo="/users">
         {children}
       </CollapsiblePageHeader>
     );

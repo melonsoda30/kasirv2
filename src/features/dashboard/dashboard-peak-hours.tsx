@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { DashboardSummaryData } from "./dashboard-api";
 import { DashboardChart } from "./dashboard-chart";
 
@@ -6,6 +7,7 @@ export function PeakHoursChart({
 }: {
   hours: NonNullable<DashboardSummaryData["peak_hour"]>["data"];
 }) {
+  const { t } = useTranslation();
   const revenueByHour = new Map(
     hours.map(({ hour, revenue }) => [hour, revenue]),
   );
@@ -17,8 +19,8 @@ export function PeakHoursChart({
   return (
     <DashboardChart
       compact
-      chart={{ labels, datasets: [{ label: "Pendapatan", data }] }}
-      description="Grafik pendapatan berdasarkan jam transaksi"
+      chart={{ labels, datasets: [{ label: t("dashboard.metrics.revenue"), data }] }}
+      description={t("dashboard.sections.peakHoursDesc")}
     />
   );
 }

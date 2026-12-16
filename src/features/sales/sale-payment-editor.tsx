@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Pencil, Plus } from "lucide-react";
 import { InputNominal } from "@/components/input-nominal";
 import { SelectCombobox } from "@/components/select-combobox";
@@ -45,6 +46,7 @@ export function SalePaymentEditor({
   onBack: () => void;
   onSave: (changes: SalePaymentChanges) => void;
 }) {
+  const { t } = useTranslation();
   const query = usePaymentMethods(true, "always");
   const methods = query.data?.payments ?? [];
   const recorded = findRecordedPaymentMethod(
@@ -164,17 +166,17 @@ export function SalePaymentEditor({
       >
         <div className="space-y-2">
           <label htmlFor={`${formId}-method`} className="font-medium">
-            Metode pembayaran
+            {t("sales.paymentMethod")}
           </label>
           {query.isPending ? (
-            <SkeletonGroup label="Memuat metode pembayaran">
+            <SkeletonGroup label={t("sales.paymentEditor.loadingMethods")}>
               <Skeleton className="h-10 w-full" />
             </SkeletonGroup>
           ) : (
             <SelectCombobox
               id={`${formId}-method`}
               searchable={false}
-              placeholder="Pilih metode pembayaran"
+              placeholder={t("sales.paymentEditor.methodPlaceholder")}
               value={method?.code ?? ""}
               options={methods.map(({ code, title }) => ({
                 value: code,
@@ -189,7 +191,7 @@ export function SalePaymentEditor({
           )}
           {query.isError && (
             <div className="flex items-center justify-between gap-2">
-              <p role="alert">Metode pembayaran gagal dimuat.</p>
+              <p role="alert">{t("sales.paymentLoadError")}</p>
               <Button
                 type="button"
                 size="sm"
@@ -197,17 +199,17 @@ export function SalePaymentEditor({
                 loading={query.isFetching}
                 onClick={() => void query.refetch()}
               >
-                Coba lagi
+                {t("sales.retry")}
               </Button>
             </div>
           )}
           {query.isSuccess && !methods.length && (
-            <p role="status">Belum ada metode pembayaran aktif.</p>
+            <p role="status">{t("sales.paymentEditor.noActiveMethods")}</p>
           )}
         </div>
         {isCash && (
           <label className="grid gap-2 font-medium">
-            Nominal tunai
+            {t("sales.paymentEditor.cashAmount")}
             <InputNominal
               value={cash}
               onValueChange={setCashInput}
@@ -216,27 +218,27 @@ export function SalePaymentEditor({
             />
             {paid !== undefined && !validCash && (
               <span className="text-sm font-normal text-destructive">
-                Nominal tunai harus mencukupi total pembayaran.
+                {t("sales.paymentEditor.cashInsufficient")}
               </span>
             )}
           </label>
         )}
         {isQris && (
-          <section className="space-y-2 border-t pt-3" aria-label="Bukti pembayaran">
-            <h3 className="font-medium">Bukti pembayaran</h3>
+          <section className="space-y-2 border-t pt-3" aria-label={t("sales.paymentEditor.proofTitle")}>
+            <h3 className="font-medium">{t("sales.paymentEditor.proofTitle")}</h3>
             <PaymentProofField busy={busy} selection={proofSelection} savedProof={savedProof} />
             {(proof || proofError) && (
               <Button type="button" variant="outline" size="sm" disabled={busy} onClick={proofSelection.reset}>
-                Batalkan foto baru
+                {t("sales.paymentEditor.cancelNewProof")}
               </Button>
             )}
           </section>
         )}
         <section
           className="space-y-2 border-t pt-3"
-          aria-label="Biaya tambahan"
+          aria-label={t("sales.paymentEditor.additionalFees")}
         >
-          <h3 className="font-medium">Biaya tambahan</h3>
+          <h3 className="font-medium">{t("sales.paymentEditor.additionalFees")}</h3>
           {feeList.map(({ title, value }, index) => (
             <Button
               key={`${title}-${index}`}
@@ -244,7 +246,7 @@ export function SalePaymentEditor({
               variant="outline"
               className="w-full"
               disabled={busy}
-              aria-label={`Edit biaya ${title}`}
+              aria-label={t("sales.paymentEditor.editFeeAria", { title })}
               onClick={() => setAdjustment({ kind: "fee", index })}
             >
               <span className="min-w-0 truncate mr-auto">{title}</span>
@@ -261,11 +263,11 @@ export function SalePaymentEditor({
             disabled={busy}
             onClick={() => setAdjustment({ kind: "fee" })}
           >
-            <Plus aria-hidden="true" /> Tambah biaya
+            <Plus aria-hidden="true" /> {t("sales.paymentEditor.addFee")}
           </Button>
         </section>
-        <section className="space-y-2 border-t pt-3" aria-label="Diskon">
-          <h3 className="font-medium">Diskon</h3>
+        <section className="space-y-2 border-t pt-3" aria-label={t("sales.paymentEditor.discounts")}>
+          <h3 className="font-medium">{t("sales.paymentEditor.discounts")}</h3>
           {discountList.map(({ title, value, type }, index) => (
             <Button
               key={`${title}-${index}`}
@@ -273,7 +275,7 @@ export function SalePaymentEditor({
               variant="outline"
               className="w-full"
               disabled={busy}
-              aria-label={`Edit diskon ${title}`}
+              aria-label={t("sales.paymentEditor.editDiscountAria", { title })}
               onClick={() => setAdjustment({ kind: "discount", index })}
             >
               <span className="min-w-0 truncate mr-auto">{title}</span>
@@ -292,17 +294,17 @@ export function SalePaymentEditor({
             disabled={busy}
             onClick={() => setAdjustment({ kind: "discount" })}
           >
-            <Plus aria-hidden="true" /> Tambah diskon
+            <Plus aria-hidden="true" /> {t("sales.paymentEditor.addDiscount")}
           </Button>
         </section>
         <dl className="space-y-2 border-t pt-3">
           <div className="flex justify-between gap-3 font-semibold">
-            <dt>Total pembayaran</dt>
+            <dt>{t("sales.refund.totalPayment")}</dt>
             <dd className="tabular-nums">{formatCurrency(totals.total)}</dd>
           </div>
           {isCash && paid !== undefined && (
             <div className="flex justify-between gap-3">
-              <dt>Kembali</dt>
+              <dt>{t("sales.paymentEditor.changeLabel")}</dt>
               <dd className="tabular-nums">
                 {formatCurrency(Math.max(0, paid - totals.total))}
               </dd>
@@ -323,7 +325,7 @@ export function SalePaymentEditor({
             disabled={busy}
             onClick={onBack}
           >
-            Kembali
+            {t("sales.refund.back")}
           </Button>
           <Button
             type="submit"
@@ -331,7 +333,7 @@ export function SalePaymentEditor({
             loading={busy}
             disabled={!valid || busy}
           >
-            Simpan
+            {t("sales.save")}
           </Button>
         </div>
       </DrawerFooter>
@@ -348,8 +350,13 @@ export function SalePaymentEditor({
             <>
               <DrawerHeader>
                 <DrawerTitle>
-                  {initial ? "Edit" : "Tambah"}{" "}
-                  {adjustment.kind === "fee" ? "biaya tambahan" : "diskon"}
+                  {adjustment.kind === "fee"
+                    ? initial
+                      ? t("sales.paymentEditor.editFeeTitle")
+                      : t("sales.paymentEditor.addFeeTitle")
+                    : initial
+                      ? t("sales.paymentEditor.editDiscountTitle")
+                      : t("sales.paymentEditor.addDiscountTitle")}
                 </DrawerTitle>
               </DrawerHeader>
               <PaymentAdjustment

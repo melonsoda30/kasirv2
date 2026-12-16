@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { cn } from "cn";
 import {
@@ -15,15 +16,12 @@ import { formatCurrency, formatNominal } from "@/lib/currency";
 import { salesBreakdownStatuses, summarizeSales } from "./sales-summary";
 import type { Sale, SalesStatusBreakdown, SalesSummary } from "./sales-summary";
 
-const statusLabels: Record<
-  keyof SalesStatusBreakdown,
-  { label: string; tone: StatusTone }
-> = {
-  completed: { label: "Lunas", tone: "success" },
-  pending: { label: "Menunggu pembayaran", tone: "warning" },
-  cancelled: { label: "Dibatalkan", tone: "danger" },
-  refund_partial: { label: "Refund parsial", tone: "warning" },
-  refund_full: { label: "Refund penuh", tone: "danger" },
+const statusTones: Record<keyof SalesStatusBreakdown, StatusTone> = {
+  completed: "success",
+  pending: "warning",
+  cancelled: "danger",
+  refund_partial: "warning",
+  refund_full: "danger",
 };
 
 type SummaryMetric = {
@@ -45,6 +43,7 @@ export function SalesSummaryCards({
   hideCancelled?: boolean;
   hppEnabled: boolean;
 }) {
+  const { t } = useTranslation();
   const metricsId = useId();
   const metricsRef = useRef<HTMLDivElement>(null);
   const flipButtonRef = useRef<HTMLButtonElement>(null);
@@ -58,18 +57,18 @@ export function SalesSummaryCards({
   const summary = apiSummary ?? summarizeSales(sales);
   const methods = Object.entries(summary.paymentTotals);
   const hppDetails = [
-    ["Laba kotor", summary.profit],
-    ["Total penjualan", summary.total],
-    ["Kas masuk", summary.cashIn],
+    [t("sales.grossProfit"), summary.profit],
+    [t("sales.totalSales"), summary.total],
+    [t("sales.cashIn"), summary.cashIn],
   ].filter((entry): entry is [string, number] => entry[1] !== undefined);
   const metrics: SummaryMetric[] = [
     {
-      label: "Total transaksi",
+      label: t("sales.totalTransactions"),
       icon: ReceiptText,
       value: formatNominal(summary.transactions),
     },
     {
-      label: "Produk terjual",
+      label: t("sales.productsSold"),
       icon: Package,
       value: formatNominal(summary.productsSold),
     },
@@ -79,7 +78,8 @@ export function SalesSummaryCards({
     const entry = summary.statusBreakdown?.[status];
     if (!entry) continue;
     metrics.push({
-      ...statusLabels[status],
+      label: t(`sales.statuses.${status}`),
+      tone: statusTones[status],
       value: formatCurrency(entry.total),
       count: entry.count,
     });
@@ -178,7 +178,7 @@ export function SalesSummaryCards({
                   aria-hidden="true"
                 />
                 <h2 id="sales-summary-title" className="text-sm font-medium">
-                  Total penjualan
+                  {t("sales.totalSales")}
                 </h2>
               </div>
               {methods.length > 0 && (
@@ -191,7 +191,7 @@ export function SalesSummaryCards({
                     />
                   }
                 >
-                  <span>Rincian pembayaran</span>
+                  <span>{t("sales.paymentBreakdown")}</span>
                   <ChevronDown
                     className="size-4 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180"
                     aria-hidden="true"
@@ -203,7 +203,7 @@ export function SalesSummaryCards({
               <p className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums">
                 {formatCurrency(summary.total)}
               </p>
-              {hppEnabled && renderFlipButton("HPP", !showHpp)}
+              {hppEnabled && renderFlipButton(t("sales.hppButton"), !showHpp)}
             </div>
             {methods.length > 0 && (
               <Collapsible.Panel className={cn("data-closed:hidden", showHpp && "hidden")}>
@@ -230,7 +230,7 @@ export function SalesSummaryCards({
                               {cash.received !== undefined && (
                                 <div className="flex justify-between gap-3">
                                   <dt className="text-muted-foreground">
-                                    Dibayarkan pembeli
+                                    {t("sales.customerPaid")}
                                   </dt>
                                   <dd className="shrink-0 text-right tabular-nums">
                                     {formatCurrency(cash.received)}
@@ -240,7 +240,7 @@ export function SalesSummaryCards({
                               {cash.change !== undefined && (
                                 <div className="flex justify-between gap-3">
                                   <dt className="text-muted-foreground">
-                                    Kembalian
+                                    {t("sales.change")}
                                   </dt>
                                   <dd className="shrink-0 text-right tabular-nums">
                                     {formatCurrency(cash.change)}
@@ -269,7 +269,7 @@ export function SalesSummaryCards({
                     aria-hidden="true"
                   />
                   <h2 id="sales-hpp-title" className="text-sm font-medium">
-                    Total HPP
+                    {t("sales.totalHpp")}
                   </h2>
                 </div>
                 {hppDetails.length > 0 && (
@@ -282,7 +282,7 @@ export function SalesSummaryCards({
                       />
                     }
                   >
-                    <span>Rincian laba</span>
+                    <span>{t("sales.profitBreakdown")}</span>
                     <ChevronDown
                       className="size-4 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180"
                       aria-hidden="true"
@@ -294,7 +294,7 @@ export function SalesSummaryCards({
                 <p className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums">
                   {formatCurrency(summary.hpp ?? 0)}
                 </p>
-                {renderFlipButton("Penjualan", showHpp)}
+                {renderFlipButton(t("sales.salesButton"), showHpp)}
               </div>
               {hppDetails.length > 0 && (
                 <Collapsible.Panel className={cn("data-closed:hidden", !showHpp && "hidden")}>
@@ -324,7 +324,7 @@ export function SalesSummaryCards({
           ref={metricsRef}
           id={metricsId}
           role="group"
-          aria-label="Ringkasan transaksi"
+          aria-label={t("sales.summaryGroupAria")}
           tabIndex={canSlide ? 0 : undefined}
           className="grid flex-1 snap-x snap-mandatory auto-cols-[calc((100%_-_0.75rem)/2)] grid-flow-col gap-3 overflow-x-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:scroll-smooth [scrollbar-width:none]"
           onScroll={({ currentTarget }) => {
@@ -358,7 +358,7 @@ export function SalesSummaryCards({
                 </p>
                 {count !== undefined && (
                   <p className="text-xs text-muted-foreground">
-                    {formatNominal(count)} transaksi
+                    {t("sales.trxCount", { count: formatNominal(count) })}
                   </p>
                 )}
               </div>
@@ -372,7 +372,10 @@ export function SalesSummaryCards({
                 key={label}
                 type="button"
                 aria-controls={metricsId}
-                aria-label={`Tampilkan ${label} dan ${metrics[index + 1].label}`}
+                aria-label={t("sales.showMetricsAria", {
+                  first: label,
+                  second: metrics[index + 1].label,
+                })}
                 aria-pressed={activeStart === index}
                 className="grid size-4 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => scrollToMetrics(index)}

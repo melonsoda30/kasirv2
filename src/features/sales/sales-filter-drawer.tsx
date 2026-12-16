@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
@@ -40,6 +41,7 @@ export function SalesFilterDrawer({
   hideStore?: boolean;
   hideStatus?: boolean;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
   const hasDraftFilters =
@@ -60,17 +62,17 @@ export function SalesFilterDrawer({
   const fields = [
     {
       key: "paymentMethod",
-      label: "Metode pembayaran",
+      label: t("sales.paymentMethod"),
       options: paymentOptions,
     },
     {
       key: "store",
-      label: "Store",
+      label: t("sales.store"),
       options: stores,
     },
     {
       key: "cashier",
-      label: "Kasir",
+      label: t("sales.cashier"),
       options: cashiers,
     },
   ] as const;
@@ -90,7 +92,7 @@ export function SalesFilterDrawer({
           size="icon"
           className="relative size-12"
           aria-label={
-            active ? "Filter penjualan, filter aktif" : "Filter penjualan"
+            active ? t("sales.filterActiveAria") : t("sales.filterAria")
           }
         >
           <SlidersHorizontal aria-hidden="true" />
@@ -101,7 +103,7 @@ export function SalesFilterDrawer({
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Filter penjualan</DrawerTitle>
+          <DrawerTitle>{t("sales.filterTitle")}</DrawerTitle>
           {/* <DrawerDescription>
             Pilih filter lalu simpan untuk menerapkan.
           </DrawerDescription> */}
@@ -109,7 +111,7 @@ export function SalesFilterDrawer({
         <DrawerBody className="space-y-5">
           <div className="space-y-2">
             <label htmlFor="sales-date-range" className="text-sm font-medium">
-              Rentang tanggal
+              {t("sales.dateRange")}
             </label>
             <DatePickerRange
               type="modal"
@@ -122,9 +124,9 @@ export function SalesFilterDrawer({
           </div>
           {!hideStatus && (
             <fieldset className="min-w-0 space-y-3">
-              <legend className="text-sm font-medium">Status transaksi</legend>
+              <legend className="text-sm font-medium">{t("sales.transactionStatus")}</legend>
               <div className="flex flex-wrap gap-2">
-                {transactionStatusOptions.map(({ value, label }) => (
+                {transactionStatusOptions.map(({ value }) => (
                   <Button
                     key={value}
                     type="button"
@@ -134,7 +136,7 @@ export function SalesFilterDrawer({
                     aria-pressed={draft.status === value}
                     onClick={() => setDraft((current) => ({ ...current, status: value }))}
                   >
-                    {label}
+                    {t(`sales.statuses.${value}`)}
                   </Button>
                 ))}
               </div>
@@ -144,9 +146,9 @@ export function SalesFilterDrawer({
             <div key={key} className="space-y-2">
               {key === 'store' && (
                 <fieldset className="min-w-0 space-y-3">
-                  <legend className="text-sm font-medium">Store</legend>
+                  <legend className="text-sm font-medium">{t("sales.store")}</legend>
                   <div className="flex flex-wrap gap-2">
-                    {[{ value: 'all', label: 'Semua' }, ...options].map((option) => (
+                    {[{ value: 'all', label: t("sales.all") }, ...options].map((option) => (
                       <Button key={option.value} type="button" size="sm"
                         className="w-fit max-w-full rounded-full px-3 wrap-anywhere whitespace-normal"
                         variant={draft.store === option.value ? 'default' : 'outline'}
@@ -166,7 +168,7 @@ export function SalesFilterDrawer({
                     {label}
                   </label>
                   {((key === "paymentMethod" && paymentMethods.isPending) || (key === "cashier" && cashiersLoading)) ? (
-                    <SkeletonGroup label={`Memuat ${label.toLowerCase()}`}>
+                    <SkeletonGroup label={t("sales.loadingLabel", { label: label.toLowerCase() })}>
                       <Skeleton className="h-10 w-full" />
                     </SkeletonGroup>
                   ) : (
@@ -174,7 +176,7 @@ export function SalesFilterDrawer({
                       searchable={false}
                       id={`sales-filter-${key}`}
                       aria-label={label}
-                      options={[{ value: "all", label: "Semua" }, ...options]}
+                      options={[{ value: "all", label: t("sales.all") }, ...options]}
                       value={draft[key]}
                       onChange={(value) =>
                         setDraft((current) => ({ ...current, [key]: value || "all" }))
@@ -183,13 +185,13 @@ export function SalesFilterDrawer({
                   )}
                   {key === "paymentMethod" && paymentMethods.isError && (
                     <div className="flex items-center justify-between gap-2">
-                      <p role="alert" className="text-sm">Metode pembayaran gagal dimuat.</p>
+                      <p role="alert" className="text-sm">{t("sales.paymentLoadError")}</p>
                       <Button type="button" size="sm" variant="outline" loading={paymentMethods.isFetching}
-                        onClick={() => void paymentMethods.refetch()}>Coba lagi</Button>
+                        onClick={() => void paymentMethods.refetch()}>{t("sales.retry")}</Button>
                     </div>
                   )}
                   {key === "paymentMethod" && paymentMethods.isSuccess && !paymentOptions.length && (
-                    <p className="text-sm text-muted-foreground">Belum ada metode pembayaran.</p>
+                    <p className="text-sm text-muted-foreground">{t("sales.paymentEmpty")}</p>
                   )}
                 </>
               )}
@@ -204,7 +206,7 @@ export function SalesFilterDrawer({
                 variant="outline"
                 onClick={() => setDraft({ ...defaultSalesFilters })}
               >
-                Reset filter
+                {t("sales.resetFilter")}
               </Button>
             )}
             <Button
@@ -214,7 +216,7 @@ export function SalesFilterDrawer({
                 setOpen(false);
               }}
             >
-              Simpan
+              {t("sales.save")}
             </Button>
           </div>
         </DrawerFooter>

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ListOrdered, ListTree, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,6 +22,7 @@ export function ProductSettings({
   sortScope: string;
   onOrderSave: () => void;
 }) {
+  const { t } = useTranslation();
   const canManageCategories = useCanManageCategories();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsPanel, setSettingsPanel] = useState<ProductSettingsPanel | null>(null);
@@ -46,14 +48,14 @@ export function ProductSettings({
             variant="outline"
             size="icon"
             className="size-12 shrink-0"
-            aria-label="Pengaturan produk"
+            aria-label={t("products.settingsAria")}
           >
             <Settings aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent
           align="end"
-          aria-label="Pengaturan produk"
+          aria-label={t("products.settingsAria")}
           className="w-56 gap-1 p-1"
           onCloseAutoFocus={(event) => {
             if (settingsPanel) event.preventDefault();
@@ -66,7 +68,7 @@ export function ProductSettings({
               className="justify-start"
               onClick={() => openSettings("categories")}
             >
-              <ListTree aria-hidden="true" /> Pengaturan kategori
+              <ListTree aria-hidden="true" /> {t("products.categorySettings")}
             </Button>
           )}
           <Button
@@ -75,7 +77,7 @@ export function ProductSettings({
             className="justify-start"
             onClick={() => openSettings("order")}
           >
-            <ListOrdered aria-hidden="true" /> Pengaturan urutan
+            <ListOrdered aria-hidden="true" /> {t("products.orderSettings")}
           </Button>
         </PopoverContent>
       </Popover>

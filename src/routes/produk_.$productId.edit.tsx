@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -22,6 +23,7 @@ export const Route = createFileRoute('/produk_/$productId/edit')({
 })
 
 function EditProductPage() {
+  const { t } = useTranslation()
   const branchId = useAuthStore((state) => getAdminBranch(state.session)?.id)
   const catalog = useProductCatalog(branchId)
   const { productId } = Route.useParams()
@@ -40,45 +42,45 @@ function EditProductPage() {
     },
     onError: (error) => {
       toast.error(isAxiosError<{ msg?: string }>(error)
-        ? error.response?.data?.msg || 'Gagal menghapus produk.'
+        ? error.response?.data?.msg || t('products.deleteError')
         : error.message)
     },
   })
   const branchSwitcher = <AdminBranchSwitcher getFormStatus={() => deletion.isPending ? 'busy' : guard.current?.()} onApplied={() => void navigate({ to: '/produk', replace: true })} />
   if (catalog.isPending) return (
-    <PageLayout title="Edit produk" prevLink="/produk" branchSwitcher={branchSwitcher}>
-      <SkeletonGroup label="Memuat produk" className="bento-surface p-4 sm:p-5">
+    <PageLayout title={t('products.editTitle')} prevLink="/produk" branchSwitcher={branchSwitcher}>
+      <SkeletonGroup label={t('products.loading')} className="bento-surface p-4 sm:p-5">
         <SkeletonFields rows={4} />
       </SkeletonGroup>
     </PageLayout>
   )
-  if (catalog.isError) return <PageLayout title="Edit produk" prevLink="/produk" branchSwitcher={branchSwitcher}><p role="alert">Gagal memuat produk.</p><Button type="button" variant="outline" loading={catalog.isFetching} onClick={() => void catalog.refetch()}>Coba lagi</Button></PageLayout>
+  if (catalog.isError) return <PageLayout title={t('products.editTitle')} prevLink="/produk" branchSwitcher={branchSwitcher}><p role="alert">{t('products.loadErrorShort')}</p><Button type="button" variant="outline" loading={catalog.isFetching} onClick={() => void catalog.refetch()}>{t('products.retry')}</Button></PageLayout>
   if (!product) return (
-    <PageLayout title="Produk tidak ditemukan" prevLink="/produk" branchSwitcher={branchSwitcher}>
-      <Button asChild variant="outline"><Link to="/produk">Kembali ke produk</Link></Button>
+    <PageLayout title={t('products.notFoundTitle')} prevLink="/produk" branchSwitcher={branchSwitcher}>
+      <Button asChild variant="outline"><Link to="/produk">{t('products.backToProducts')}</Link></Button>
     </PageLayout>
   )
   return (
-    <PageLayout title="Edit produk" prevLink="/produk" branchSwitcher={branchSwitcher} headerAction={
+    <PageLayout title={t('products.editTitle')} prevLink="/produk" branchSwitcher={branchSwitcher} headerAction={
       <Dialog open={deleteOpen} onOpenChange={(open) => {
         if (!deletion.isPending) setDeleteOpen(open)
       }}>
         <DialogTrigger asChild>
-          <Button type="button" variant="destructive" size="icon" aria-label="Hapus produk">
+          <Button type="button" variant="destructive" size="icon" aria-label={t('products.deleteAria')}>
             <Trash2 aria-hidden="true" />
           </Button>
         </DialogTrigger>
         <DialogContent role="alertdialog" closeDisabled={deletion.isPending}>
           <DialogHeader>
-            <DialogTitle>Hapus produk?</DialogTitle>
-            <DialogDescription>Produk “{product.title}” akan dihapus dari katalog.</DialogDescription>
+            <DialogTitle>{t('products.deleteConfirmTitle')}</DialogTitle>
+            <DialogDescription>{t('products.deleteConfirmDesc', { title: product.title })}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={deletion.isPending} onClick={() => setDeleteOpen(false)}>
-              Batal
+              {t('products.cancel')}
             </Button>
             <Button type="button" variant="destructive" loading={deletion.isPending} onClick={() => deletion.mutate(product.id)}>
-              Hapus produk
+              {t('products.deleteAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

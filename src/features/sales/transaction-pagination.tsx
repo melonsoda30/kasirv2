@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
-export function TransactionPagination({ fetching, loading, failed, loadMore, restart, itemLabel = "transaksi" }: {
+export function TransactionPagination({ fetching, loading, failed, loadMore, restart, itemLabel }: {
   fetching: boolean;
   loading: boolean;
   failed: boolean;
@@ -9,10 +10,12 @@ export function TransactionPagination({ fetching, loading, failed, loadMore, res
   restart?: () => void;
   itemLabel?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedItem = itemLabel ?? t("sales.pagination.itemDefault");
   const footer = useRef<HTMLDivElement>(null);
-  let buttonLabel = `Muat ${itemLabel} berikutnya`;
-  if (failed) buttonLabel = "Coba lagi";
-  if (restart) buttonLabel = "Muat dari awal";
+  let buttonLabel = t("sales.pagination.loadMore", { item: resolvedItem });
+  if (failed) buttonLabel = t("sales.retry");
+  if (restart) buttonLabel = t("sales.pagination.loadFromStart");
 
   useEffect(() => {
     if (!footer.current || fetching || failed || typeof IntersectionObserver === "undefined") return;
@@ -27,7 +30,9 @@ export function TransactionPagination({ fetching, loading, failed, loadMore, res
     <div ref={footer} className="space-y-2 py-4 text-center">
       {failed && (
         <p role="alert" className="text-sm text-muted-foreground">
-          {restart ? `Cursor tidak valid. Muat daftar ${itemLabel} dari awal.` : `Gagal memuat ${itemLabel} berikutnya.`}
+          {restart
+            ? t("sales.pagination.invalidCursor", { item: resolvedItem })
+            : t("sales.pagination.loadFailed", { item: resolvedItem })}
         </p>
       )}
       <Button type="button" variant="outline" size="sm" disabled={fetching} loading={loading} onClick={restart ?? loadMore}>

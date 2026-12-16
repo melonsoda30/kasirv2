@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "cn";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useProductStore } from "@/features/products/product-store";
@@ -36,6 +37,7 @@ export function SalesPage({
   userScope?: { id: string; branchId: string };
   userCard?: ReactNode;
 } = {}) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const account = useAuthStore((state) => state.session?.account);
   const isAdmin = isAdminAccount(account);
@@ -56,8 +58,12 @@ export function SalesPage({
     ({ code, title }) => ({ value: code, label: title }),
   );
   const userScoped = !!userScope;
-  const title = isCashierTransactions ? "Transaksi" : "Penjualan";
-  const searchLabel = `Cari ${title.toLowerCase()}`;
+  const title = isCashierTransactions
+    ? t("sales.transactionsTitle")
+    : t("sales.title");
+  const searchLabel = isCashierTransactions
+    ? t("sales.searchTransactions")
+    : t("sales.searchSales");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(() => ({
     ...defaultSalesFilters,

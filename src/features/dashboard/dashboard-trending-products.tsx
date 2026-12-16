@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Package } from "lucide-react";
 import { formatCurrency, formatNominal } from "@/lib/currency";
 import type { DashboardSummaryData } from "./dashboard-api";
@@ -7,10 +8,11 @@ export function TrendingProducts({ products, branchNames }: {
   products: NonNullable<DashboardSummaryData["top_product"]>["data"];
   branchNames?: ReadonlyMap<string, string>;
 }) {
-  if (!products.length) return <p className="text-sm text-muted-foreground">Belum ada produk terjual pada periode yang dipilih.</p>;
+  const { t } = useTranslation();
+  if (!products.length) return <p className="text-sm text-muted-foreground">{t("dashboard.empty.products")}</p>;
 
   return (
-    <ol className="divide-y" aria-label="Peringkat produk terlaris">
+    <ol className="divide-y" aria-label={t("dashboard.topProductsAria")}>
       {products.map(({ product_id: id, product_name: name, product_img: photo, branch_id, branch_name, qty, revenue }, rank) => {
         const branchName = branchNames && (branch_name || branchNames.get(branch_id ?? ""));
         return (
@@ -23,7 +25,7 @@ export function TrendingProducts({ products, branchNames }: {
             </span>
             <span className="max-w-[45%] space-y-0.5 text-right tabular-nums">
               <span className="block wrap-anywhere font-semibold">{formatCurrency(revenue)}</span>
-              <span className="block text-xs text-muted-foreground">{formatNominal(qty)} unit</span>
+              <span className="block text-xs text-muted-foreground">{t("dashboard.unitCount", { count: formatNominal(qty) })}</span>
             </span>
           </li>
         );

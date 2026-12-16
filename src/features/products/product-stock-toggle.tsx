@@ -1,7 +1,9 @@
 import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 
 export function ProductStockToggle(props: Omit<ComponentProps<"input">, "type" | "className" | "children">) {
+  const { t } = useTranslation();
   return (
     <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium has-disabled:cursor-not-allowed has-disabled:opacity-50">
       <span className="relative grid size-6 shrink-0 place-items-center">
@@ -16,7 +18,7 @@ export function ProductStockToggle(props: Omit<ComponentProps<"input">, "type" |
           className="pointer-events-none absolute size-4 text-primary-foreground opacity-0 peer-checked:opacity-100 forced-colors:hidden"
         />
       </span>
-      Gunakan sistem stok
+      {t("products.useStockSystem")}
     </label>
   );
 }

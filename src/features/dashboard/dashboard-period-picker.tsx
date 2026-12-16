@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { DateRange } from "react-day-picker";
+import { useTranslation } from "react-i18next";
 import { cn } from "cn";
 import { DatePickerRange } from "@/components/date-picker-range";
 import { SelectCombobox } from "@/components/select-combobox";
@@ -7,13 +8,7 @@ import { formatDateRange } from "@/lib/date";
 import type { DashboardPeriodFilter, DashboardSummaryData } from "./dashboard-api";
 import { formatDashboardDateRange } from "./dashboard-filters";
 
-const periods = [
-  { value: "today", label: "Hari ini" },
-  { value: "week", label: "Minggu ini" },
-  { value: "month", label: "Bulan ini" },
-  { value: "year", label: "Tahun ini" },
-  { value: "range", label: "Rentang tanggal" },
-] as const;
+const periodValues = ["today", "week", "month", "year", "range"] as const;
 
 export function DashboardPeriodPicker({
   period,
@@ -33,15 +28,22 @@ export function DashboardPeriodPicker({
     range: DateRange | undefined,
   ) => void;
 }) {
+  const { t } = useTranslation();
   const periodId = useId();
   const [rangeOpen, setRangeOpen] = useState(false);
+  const periods = periodValues.map((value) => ({
+    value,
+    label: t(`dashboard.periods.${value}`),
+  }));
   const rangeLabel =
     period === "range" && dateRange ? formatDateRange(dateRange) : undefined;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold">Ringkasan penjualan</h2>
+        <h2 className="text-base font-semibold">
+          {t("dashboard.summaryHeading")}
+        </h2>
         {reportPeriod && (
           <p className="text-xs text-muted-foreground tabular-nums">
             {formatDashboardDateRange(
@@ -55,8 +57,8 @@ export function DashboardPeriodPicker({
         id={periodId}
         aria-label={
           rangeLabel
-            ? `Periode dashboard, ${rangeLabel}`
-            : "Periode dashboard"
+            ? t("dashboard.periodAriaWithRange", { range: rangeLabel })
+            : t("dashboard.periodAria")
         }
         value={period}
         options={periods}
@@ -82,7 +84,7 @@ export function DashboardPeriodPicker({
       />
       {rangeError && (
         <p role="alert" className="w-full text-sm text-destructive">
-          Rentang tanggal maksimal 10 tahun
+          {t("dashboard.rangeMaxError")}
         </p>
       )}
     </div>

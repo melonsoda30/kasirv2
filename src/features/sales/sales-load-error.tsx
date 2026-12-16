@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 export function SalesLoadError({
@@ -7,16 +8,17 @@ export function SalesLoadError({
   loading: boolean;
   onRetry: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div role="alert" className="space-y-3 py-16 text-center">
-      <p className="text-sm">Gagal memuat penjualan. Silakan coba lagi.</p>
+      <p className="text-sm">{t("sales.loadError")}</p>
       <Button
         type="button"
         variant="outline"
         loading={loading}
         onClick={onRetry}
       >
-        Coba lagi
+        {t("sales.retry")}
       </Button>
     </div>
   );

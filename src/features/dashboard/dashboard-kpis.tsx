@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { cn } from "cn";
 import type { DashboardSummaryData } from "./dashboard-api";
 import { dashboardMetrics } from "./dashboard-metrics";
@@ -11,17 +12,18 @@ export function DashboardKpis({
   comparisonLabel: string;
   comparisonDates: string;
 }) {
+  const { t } = useTranslation();
   const visibleMetrics = dashboardMetrics.filter(({ key }) => metrics[key] !== undefined);
 
   return (
     <dl
-      aria-label="Metrik penjualan"
+      aria-label={t("dashboard.metricsAria")}
       className={cn(
         "grid grid-cols-2 gap-3",
         visibleMetrics.length > 4 ? "md:grid-cols-3" : "md:grid-cols-4",
       )}
     >
-      {visibleMetrics.map(({ key, label, format }) => {
+      {visibleMetrics.map(({ key, format }) => {
         const entry = metrics[key];
         if (!entry) return null;
         const { value, previous, grow } = entry;
@@ -29,7 +31,7 @@ export function DashboardKpis({
         return (
           <div key={key} className="bento-surface space-y-2 p-3 sm:p-4">
             <dt className="text-xs font-medium text-muted-foreground sm:text-sm">
-              {label}
+              {t(`dashboard.metrics.${key}`)}
             </dt>
             <dd className="wrap-anywhere text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
               {format(value)}

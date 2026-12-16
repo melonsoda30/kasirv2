@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { DashboardSummaryData } from "./dashboard-api";
 import { BestSales } from "./dashboard-best-sales";
 import { BranchRevenue } from "./dashboard-branch-revenue";
@@ -23,6 +24,7 @@ export function DashboardPanels({
   comparisonLabel: string | null;
   productBranchNames?: ReadonlyMap<string, string>;
 }) {
+  const { t } = useTranslation();
   const {
     kpi,
     period,
@@ -55,17 +57,22 @@ export function DashboardPanels({
         />
       )}
       {revenue && (
-        <DashboardSection title="Grafik pendapatan" detail={chartDates}>
+        <DashboardSection
+          title={t("dashboard.sections.revenueChart")}
+          detail={chartDates}
+        >
           <DashboardChart
             chart={revenue}
-            description={`Grafik pendapatan ${chartDates}`}
+            description={t("dashboard.sections.revenueChartDesc", {
+              dates: chartDates,
+            })}
           />
         </DashboardSection>
       )}
       {(top_product || top_kasir) && (
         <div className={panelGrid}>
           {top_product && (
-            <DashboardSection title="Produk terlaris">
+            <DashboardSection title={t("dashboard.sections.topProducts")}>
               <TrendingProducts
                 products={top_product.data}
                 branchNames={productBranchNames}
@@ -73,7 +80,7 @@ export function DashboardPanels({
             </DashboardSection>
           )}
           {top_kasir && (
-            <DashboardSection title="Kasir terbaik">
+            <DashboardSection title={t("dashboard.sections.topCashiers")}>
               <BestSales sales={top_kasir.data} />
             </DashboardSection>
           )}
@@ -82,26 +89,29 @@ export function DashboardPanels({
       {(top_branch || payment_mix) && (
         <div className={panelGrid}>
           {top_branch && (
-            <DashboardSection title="Pendapatan per cabang">
+            <DashboardSection title={t("dashboard.sections.branchRevenue")}>
               <BranchRevenue branches={top_branch.data} />
             </DashboardSection>
           )}
           {payment_mix && (
-            <DashboardSection title="Metode bayar">
+            <DashboardSection title={t("dashboard.sections.paymentMix")}>
               <PaymentMix payments={payment_mix.data} />
             </DashboardSection>
           )}
         </div>
       )}
       {peak_hour && (
-        <DashboardSection title="Jam sibuk" detail="Pendapatan per jam">
+        <DashboardSection
+          title={t("dashboard.sections.peakHours")}
+          detail={t("dashboard.sections.peakHoursDetail")}
+        >
           <PeakHoursChart hours={peak_hour.data} />
         </DashboardSection>
       )}
       {(category_mix || shiftSummary) && (
         <div className={panelGrid}>
           {category_mix && (
-            <DashboardSection title="Kategori">
+            <DashboardSection title={t("dashboard.sections.categories")}>
               <CategoryMix categories={category_mix.data} />
             </DashboardSection>
           )}

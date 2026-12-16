@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { cn } from "cn";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -14,9 +15,10 @@ export function DashboardChart({ chart, description, compact = false }: {
   description: string;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const { labels, datasets } = chart;
   if (!labels.length || !datasets.length) {
-    return <p className="text-sm text-muted-foreground">Belum ada data untuk periode ini.</p>;
+    return <p className="text-sm text-muted-foreground">{t("dashboard.emptyPeriod")}</p>;
   }
 
   const series = datasets.map((dataset, index) => ({

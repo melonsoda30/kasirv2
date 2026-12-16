@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import type { DashboardSummaryData } from "./dashboard-api";
 import { DashboardThumbnail } from "./dashboard-thumbnail";
 
 export function BestSales({ sales }: { sales: NonNullable<DashboardSummaryData["top_kasir"]>["data"] }) {
-  if (!sales.length) return <p className="text-sm text-muted-foreground">Belum ada penjualan kasir.</p>;
+  const { t } = useTranslation();
+  if (!sales.length) return <p className="text-sm text-muted-foreground">{t("dashboard.empty.cashiers")}</p>;
 
   return (
     <ol className="divide-y">

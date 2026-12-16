@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
@@ -44,20 +45,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-const fieldLabels: Record<string, string> = {
-  category: "Kategori",
-  store: "Store",
-  photo: "Foto produk",
-  title: "Nama produk",
-  hpp: "Harga Modal",
-  price: "Harga Jual",
-
-  discountType: "Jenis diskon",
-  discount: "Nominal diskon",
-  stock: "Jumlah stok",
-  description: "Deskripsi",
-};
-
 export function ProductForm({
   product,
   branchGuardRef,
@@ -65,6 +52,19 @@ export function ProductForm({
   product?: Product;
   branchGuardRef?: RefObject<(() => AdminBranchChangeStatus) | null>;
 }) {
+  const { t } = useTranslation();
+  const fieldLabels: Record<string, string> = {
+    category: t("products.form.fields.category"),
+    store: t("products.form.fields.store"),
+    photo: t("products.form.fields.photo"),
+    title: t("products.form.fields.title"),
+    hpp: t("products.form.fields.hpp"),
+    price: t("products.form.fields.price"),
+    discountType: t("products.form.fields.discountType"),
+    discount: t("products.form.fields.discountAmount"),
+    stock: t("products.form.fields.stock"),
+    description: t("products.form.fields.description"),
+  };
   const categoryInput = useRef<HTMLInputElement>(null);
   const [errorDialogOpen, setErrorDialogOpen] = useState(false);
   const [submitErrors, setSubmitErrors] = useState<
@@ -114,7 +114,7 @@ export function ProductForm({
       queryClient.invalidateQueries({ queryKey: ["product-categories"] }),
     onError: (error) => {
       const message = isAxiosError<{ msg?: string }>(error)
-        ? error.response?.data?.msg || "Gagal menambah kategori."
+        ? error.response?.data?.msg || t("products.form.addCategoryError")
         : error.message;
       toast.error(message);
     },
@@ -144,14 +144,13 @@ export function ProductForm({
           context.addIssue({
             code: "custom",
             path: ["category"],
-            message:
-              "Pilih kategori dari daftar atau tekan tombol tambah kategori.",
+            message: t("products.form.selectCategoryError"),
           });
         if (!storeOptions.some((option) => option.value === _value.store))
           context.addIssue({
             code: "custom",
             path: ["store"],
-            message: "Pilih store dari daftar.",
+            message: t("products.form.selectStoreError"),
           });
         if (uploadStatus.error)
           context.addIssue({
@@ -163,7 +162,7 @@ export function ProductForm({
           context.addIssue({
             code: "custom",
             path: ["hpp"],
-            message: "Isi harga modal dengan bilangan bulat 0 atau lebih.",
+            message: t("products.form.invalidHppError"),
           });
       }),
     },
@@ -295,8 +294,8 @@ export function ProductForm({
                     onBlur={field.handleBlur}
                     placeholder={
                       canManageCategories
-                        ? "Ketik kategori baru"
-                        : "Pilih kategori"
+                        ? t("products.form.categoryPlaceholderNew")
+                        : t("products.form.categoryPlaceholderSelect")
                     }
                     aria-required
                     aria-invalid={!field.state.meta.isValid}
@@ -308,7 +307,7 @@ export function ProductForm({
                       variant="outline"
                       size="icon"
                       className="size-12"
-                      aria-label="Batal memilih kategori dan ketik kategori baru"
+                      aria-label={t("products.form.clearCategoryAria")}
                       onClick={() => {
                         setSelectedCategory("");
                         field.handleChange("");
@@ -326,7 +325,7 @@ export function ProductForm({
                         variant="outline"
                         size="icon"
                         className="size-12"
-                        aria-label="Tambah kategori"
+                        aria-label={t("products.categories.addTitle")}
                         loading={addCategoryMutation.isPending}
                         disabled={!field.state.value.trim()}
                         onClick={() => {
@@ -361,7 +360,7 @@ export function ProductForm({
                 </div>
                 {categories.isPending && (
                   <SkeletonGroup
-                    label="Memuat kategori"
+                    label={t("products.categories.loading")}
                     className="flex flex-wrap gap-2"
                   >
                     {[0, 1, 2].map((index) => (
@@ -372,7 +371,7 @@ export function ProductForm({
                 {categories.isError && (
                   <div className="space-y-2">
                     <p role="alert" className="text-sm text-destructive">
-                      Gagal memuat daftar kategori.
+                      {t("products.categories.loadError")}
                     </p>
                     <Button
                       type="button"
@@ -381,14 +380,14 @@ export function ProductForm({
                       loading={categories.isFetching}
                       onClick={() => void categories.refetch()}
                     >
-                      Coba lagi
+                      {t("products.retry")}
                     </Button>
                   </div>
                 )}
                 <div
                   className="flex flex-wrap gap-2"
                   role="group"
-                  aria-label="Kategori yang tersedia"
+                  aria-label={t("products.form.availableCategoriesAria")}
                 >
                   {availableCategories.map(
                     ({ category_slug: category, category_name: name }) => (
@@ -424,11 +423,11 @@ export function ProductForm({
             {(field) => (
               <div className="space-y-2">
                 <label htmlFor="product-store" className="text-sm font-medium">
-                  Store <span aria-hidden="true">*</span>
+                  {t("products.form.fields.store")} <span aria-hidden="true">*</span>
                 </label>
                 <SelectCombobox
                   id="product-store"
-                  aria-label="Store"
+                  aria-label={t("products.form.fields.store")}
                   aria-describedby={
                     storeOptions.length
                       ? "product-store-error"
@@ -437,8 +436,8 @@ export function ProductForm({
                   options={storeOptions}
                   disabled={saving || storeOptions.length === 0}
                   value={field.state.value}
-                  placeholder="Pilih store"
-                  emptyMessage="Tidak ada store yang cocok."
+                  placeholder={t("products.form.selectStorePlaceholder")}
+                  emptyMessage={t("products.form.emptyStore")}
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
                   invalid={!field.state.meta.isValid}
@@ -448,7 +447,7 @@ export function ProductForm({
                     id="product-store-empty"
                     className="text-sm text-muted-foreground"
                   >
-                    Akun ini belum memiliki cabang yang tersedia.
+                    {t("products.form.noBranches")}
                   </p>
                 )}
                 <Errors
@@ -475,7 +474,7 @@ export function ProductForm({
             {(field) => (
               <div className="space-y-2">
                 <label htmlFor="product-title" className="text-sm font-medium">
-                  Nama produk <span aria-hidden="true">*</span>
+                  {t("products.form.fields.title")} <span aria-hidden="true">*</span>
                 </label>
                 <Input
                   id="product-title"
@@ -496,7 +495,7 @@ export function ProductForm({
               {(field) => (
                 <div className="space-y-2">
                   <label htmlFor="product-hpp" className="text-sm font-medium">
-                    Harga Modal <span aria-hidden="true">*</span>
+                    {t("products.form.fields.hpp")} <span aria-hidden="true">*</span>
                   </label>
                   <InputNominal
                     id="product-hpp"
@@ -518,7 +517,7 @@ export function ProductForm({
             {(field) => (
               <div className="space-y-2">
                 <label htmlFor="product-price" className="text-sm font-medium">
-                  Harga Jual<span aria-hidden="true">*</span>
+                  {t("products.form.fields.price")} <span aria-hidden="true">*</span>
                 </label>
                 <InputNominal
                   id="product-price"
@@ -536,17 +535,17 @@ export function ProductForm({
           </form.Field>
 
           <fieldset className="min-w-0 space-y-2">
-            <legend className="mb-2 text-sm font-medium">Diskon</legend>
+            <legend className="mb-2 text-sm font-medium">{t("products.form.fields.discount")}</legend>
             <form.Field name="discountType">
               {(field) => (
                 <div className="space-y-2">
                   <SelectCombobox
                     id="product-discount-type"
-                    aria-label="Jenis diskon"
+                    aria-label={t("products.form.fields.discountType")}
                     aria-describedby="product-discount-type-error"
                     options={discountTypes}
                     value={field.state.value}
-                    placeholder="Pilih jenis diskon"
+                    placeholder={t("products.form.selectDiscountType")}
                     onChange={(value) => {
                       field.handleChange(value);
                       form.setFieldValue("discount", "");
@@ -587,8 +586,8 @@ export function ProductForm({
                               inputMode="decimal"
                               min="0"
                               max="100"
-                              aria-label="Persentase diskon"
-                              placeholder="Persentase diskon"
+                              aria-label={t("products.form.fields.discountPercent")}
+                              placeholder={t("products.form.fields.discountPercent")}
                               value={field.state.value}
                               onChange={(event) =>
                                 field.handleChange(event.target.value)
@@ -601,8 +600,8 @@ export function ProductForm({
                             <InputNominal
                               id="product-discount"
                               name={field.name}
-                              aria-label="Nominal diskon"
-                              placeholder="Nominal diskon"
+                              aria-label={t("products.form.fields.discountAmount")}
+                              placeholder={t("products.form.fields.discountAmount")}
                               value={field.state.value}
                               onValueChange={field.handleChange}
                               onBlur={field.handleBlur}
@@ -640,7 +639,7 @@ export function ProductForm({
                           htmlFor="product-stock"
                           className="text-sm font-medium"
                         >
-                          Jumlah stok <span aria-hidden="true">*</span>
+                          {t("products.form.fields.stock")} <span aria-hidden="true">*</span>
                         </label>
                         <InputNominal
                           id="product-stock"
@@ -661,10 +660,9 @@ export function ProductForm({
                             id="product-stock-current"
                             className="text-xs text-muted-foreground"
                           >
-                            Stok saat ini{" "}
-                            <span className="font-medium tabular-nums">
-                              {formatNominal(product.stock)} unit
-                            </span>
+                            {t("products.form.currentStock", {
+                              count: formatNominal(product.stock),
+                            })}
                           </p>
                         )}
                         <Errors
@@ -686,7 +684,7 @@ export function ProductForm({
                   htmlFor="product-description"
                   className="text-sm font-medium"
                 >
-                  Deskripsi
+                  {t("products.form.fields.description")}
                 </label>
                 <Textarea
                   id="product-description"
@@ -713,7 +711,7 @@ export function ProductForm({
                   storeOptions.length === 0
                 }
               >
-                Simpan
+                {t("products.save")}
               </Button>
             )}
           </form.Subscribe>
@@ -722,9 +720,9 @@ export function ProductForm({
       <Dialog open={errorDialogOpen} onOpenChange={setErrorDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Periksa data produk</DialogTitle>
+            <DialogTitle>{t("products.form.checkDataTitle")}</DialogTitle>
             <DialogDescription>
-              Perbaiki field berikut sebelum menyimpan.
+              {t("products.form.checkDataDesc")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>

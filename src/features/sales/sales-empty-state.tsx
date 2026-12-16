@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 export function SalesEmptyState({
@@ -9,10 +10,11 @@ export function SalesEmptyState({
   hasQuery: boolean;
   onReset: () => void;
 }) {
+  const { t } = useTranslation();
   if (userScoped) {
     return (
       <p className="py-12 text-center text-sm text-muted-foreground">
-        Tidak ada transaksi untuk pengguna dan filter ini.
+        {t("sales.emptyUserScoped")}
       </p>
     );
   }
@@ -20,12 +22,12 @@ export function SalesEmptyState({
   return (
     <div className="py-16 text-center">
       <h2 className="text-sm font-medium">
-        {hasQuery ? "Penjualan tidak ditemukan" : "Belum ada penjualan"}
+        {hasQuery ? t("sales.emptyNotFound") : t("sales.emptyTitle")}
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
         {hasQuery
-          ? "Coba pencarian atau filter lain."
-          : "Transaksi penjualan akan tampil di sini."}
+          ? t("sales.emptyNotFoundDesc")
+          : t("sales.emptyDesc")}
       </p>
       {hasQuery && (
         <Button
@@ -34,7 +36,7 @@ export function SalesEmptyState({
           className="mt-4"
           onClick={onReset}
         >
-          Reset pencarian
+          {t("sales.resetSearch")}
         </Button>
       )}
     </div>

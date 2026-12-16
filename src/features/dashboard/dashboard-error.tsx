@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 export function DashboardError({
@@ -10,6 +11,7 @@ export function DashboardError({
   isFetching: boolean;
   onRetry: () => void;
 }) {
+  const { t } = useTranslation();
   const validationMessage =
     isAxiosError<{ msg?: unknown }>(error) &&
     error.response?.status === 400
@@ -18,7 +20,7 @@ export function DashboardError({
   const errorMessage =
     typeof validationMessage === "string" && validationMessage
       ? validationMessage
-      : "Gagal memuat dashboard.";
+      : t("dashboard.loadError");
 
   return (
     <div className="bento-surface space-y-3 p-4 text-sm">
@@ -32,7 +34,7 @@ export function DashboardError({
         loading={isFetching}
         onClick={onRetry}
       >
-        Coba lagi
+        {t("dashboard.retry")}
       </Button>
     </div>
   );

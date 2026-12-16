@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ListSortDescending } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export function ProductSortDrawer<Sort extends string>({
   onSave: (sort: Sort) => void;
   triggerClassName?: string;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(sort);
   const active = sort !== defaultSort;
@@ -41,8 +43,8 @@ export function ProductSortDrawer<Sort extends string>({
           variant="outline"
           size="icon"
           type="button"
-          aria-label={active ? "Urutkan produk, urutan aktif" : "Urutkan produk"}
-          title="Urutkan produk"
+          aria-label={active ? t("products.sortActiveAria") : t("products.sortAria")}
+          title={t("products.sortTitle")}
           className={cn("relative", triggerClassName)}
         >
           <ListSortDescending aria-hidden="true" />
@@ -53,10 +55,10 @@ export function ProductSortDrawer<Sort extends string>({
       </DrawerTrigger>
       <DrawerContent aria-describedby={undefined}>
         <DrawerHeader>
-          <DrawerTitle>Urutkan produk</DrawerTitle>
+          <DrawerTitle>{t("products.sortTitle")}</DrawerTitle>
         </DrawerHeader>
         <DrawerBody>
-          <div role="group" aria-label="Pilihan urutan" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t("products.sortOptionsAria")} className="flex flex-wrap gap-2">
             {options.map(({ value, label }) => (
               <Button
                 key={value}
@@ -80,7 +82,7 @@ export function ProductSortDrawer<Sort extends string>({
               setOpen(false);
             }}
           >
-            Simpan
+            {t("products.save")}
           </Button>
         </DrawerFooter>
       </DrawerContent>

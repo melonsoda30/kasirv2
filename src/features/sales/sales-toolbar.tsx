@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ export function SalesToolbar({
   chips: ReturnType<typeof salesFilterChips>;
   onRemoveFilter: (key: keyof SalesFilters) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <div className="page-gutter flex h-12 gap-2">
@@ -35,7 +37,7 @@ export function SalesToolbar({
       {chips.length > 0 && (
         <div
           role="group"
-          aria-label="Filter penjualan aktif"
+          aria-label={t("sales.activeFiltersAria")}
           className="page-gutter mt-3 flex h-11 items-start gap-2 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
         >
           {chips.map(({ key, label }) => (
@@ -45,7 +47,7 @@ export function SalesToolbar({
               variant="secondary"
               size="sm"
               className="rounded-full"
-              aria-label={`Hapus filter ${label}`}
+              aria-label={t("sales.removeFilterAria", { label })}
               onClick={() => onRemoveFilter(key)}
             >
               {label}

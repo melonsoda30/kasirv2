@@ -1,6 +1,7 @@
 import { ImageOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { getAccountBranches, getCashierBranch, useAuthStore } from "@/features/auth/auth-store";
@@ -51,20 +52,20 @@ import {
 import { formatCurrency, formatNominal } from "@/lib/currency";
 import type { Sale, SaleItem, SaleStatus } from "./sales-summary";
 
-const saleStatuses: Record<SaleStatus, { tone: StatusTone; label: string }> = {
-  complete: { tone: "success", label: "Lunas" },
-  pending: { tone: "warning", label: "Menunggu pembayaran" },
-  delete: { tone: "danger", label: "Dibatalkan" },
-  refund_partial: { tone: "warning", label: "Refund parsial" },
-  refund_full: { tone: "danger", label: "Refund penuh" },
-  unknown: { tone: "neutral", label: "Status belum tersedia" },
+const saleStatusTones: Record<SaleStatus, StatusTone> = {
+  complete: "success",
+  pending: "warning",
+  delete: "danger",
+  refund_partial: "warning",
+  refund_full: "danger",
+  unknown: "neutral",
 };
 
 function SaleStatusBadge({ status }: { status: SaleStatus }) {
-  const { tone, label } = saleStatuses[status];
+  const { t } = useTranslation();
   return (
-    <StatusBadge tone={tone} className="shrink-0">
-      {label}
+    <StatusBadge tone={saleStatusTones[status]} className="shrink-0">
+      {t(`sales.statuses.${status}`)}
     </StatusBadge>
   );
 }
@@ -79,16 +80,17 @@ const dateTime = new Intl.DateTimeFormat("id-ID", {
 });
 
 function SaleInformation({ sale }: { sale: Sale }) {
+  const { t } = useTranslation();
   const date = new Date(sale.occurredAt);
   const details = [
     [
-      "Tanggal & jam",
+      t("sales.detail.dateTime"),
       Number.isNaN(date.getTime())
-        ? "Tanggal tidak tersedia"
+        ? t("sales.detail.dateUnavailable")
         : dateTime.format(date),
     ],
-    ["Kasir", sale.cashier],
-    ...(sale.salesperson ? [["Sales", sale.salesperson.name]] : []),
+    [t("sales.cashier"), sale.cashier],
+    ...(sale.salesperson ? [[t("sales.detail.salesperson"), sale.salesperson.name]] : []),
   ];
   return (
     <dl className="space-y-2 text-sm">
@@ -103,28 +105,29 @@ function SaleInformation({ sale }: { sale: Sale }) {
 }
 
 function SaleRefundInformation({ sale }: { sale: Sale }) {
+  const { t } = useTranslation();
   const { refund, netRevenue } = sale;
   const details = [
     ...(refund?.amount !== undefined
-      ? [["Nominal refund", formatCurrency(refund.amount, 2)]]
+      ? [[t("sales.refund.amountLabel"), formatCurrency(refund.amount, 2)]]
       : []),
     ...(refund?.method
-      ? [["Metode refund", refund.method === "cash" ? "Tunai" : refund.method]]
+      ? [[t("sales.refund.methodLabel"), refund.method === "cash" ? t("sales.refund.cash") : refund.method]]
       : []),
     ...(netRevenue !== undefined
-      ? [["Penjualan bersih", formatCurrency(netRevenue, 2)]]
+      ? [[t("sales.refund.netRevenue"), formatCurrency(netRevenue, 2)]]
       : []),
     ...(refund?.restored !== undefined
-      ? [["Stok dikembalikan", `${formatNominal(refund.restored)} unit`]]
+      ? [[t("sales.refund.stockRestored"), t("sales.refund.unitCount", { count: formatNominal(refund.restored) })]]
       : []),
-    ...(refund?.reason ? [["Alasan refund", refund.reason]] : []),
+    ...(refund?.reason ? [[t("sales.refund.reasonDetail"), refund.reason]] : []),
   ];
   return (
     <section
-      aria-label="Rincian refund"
+      aria-label={t("sales.refund.title")}
       className="bento-surface space-y-3 p-4"
     >
-      <h3 className="font-semibold">Rincian refund</h3>
+      <h3 className="font-semibold">{t("sales.refund.title")}</h3>
       <dl className="space-y-2 text-sm">
         {details.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4">
@@ -198,6 +201,7 @@ function saleItemPricing(item: SaleItem) {
 }
 
 function SaleItemRow({ item, image }: { item: SaleItem; image?: string }) {
+  const { t } = useTranslation();
   const { product, unitPrice, hasDiscount, lineTotal } = saleItemPricing(item);
   const showTotal =
     item.unitPrice !== undefined || item.lineTotal !== undefined;
@@ -232,7 +236,7 @@ function SaleItemRow({ item, image }: { item: SaleItem; image?: string }) {
           <p className="mt-1 text-sm text-muted-foreground">
             {item.quantity} ×{" "}
             {item.unitPrice == null
-              ? "Harga belum tersedia"
+              ? t("sales.detail.priceUnavailable")
               : formatCurrency(item.unitPrice)}
           </p>
         )}
@@ -247,6 +251,7 @@ function SaleItemRow({ item, image }: { item: SaleItem; image?: string }) {
 }
 
 function SaleCardContent({ sale, location }: { sale: Sale; location: string }) {
+  const { t } = useTranslation();
   const date = new Date(sale.occurredAt);
   const cash = ["tunai", "cash"].includes(
     sale.paymentMethod.trim().toLowerCase(),
@@ -263,7 +268,7 @@ function SaleCardContent({ sale, location }: { sale: Sale; location: string }) {
           </span>
           <span className="mt-1 block text-xs text-muted-foreground">
             {Number.isNaN(date.getTime())
-              ? "Tanggal tidak tersedia"
+              ? t("sales.detail.dateUnavailable")
               : dateTime.format(date)}
           </span>
         </span>
@@ -282,7 +287,7 @@ function SaleCardContent({ sale, location }: { sale: Sale; location: string }) {
       </span>
       {cash && sale.status !== "pending" && (
         <SaleCardAmount
-          label="Kembali"
+          label={t("sales.paymentEditor.changeLabel")}
           value={formatCurrency(
             sale.change ?? Math.max(0, sale.paid - sale.total),
           )}
@@ -290,7 +295,7 @@ function SaleCardContent({ sale, location }: { sale: Sale; location: string }) {
       )}
       {refunded && refundAmount !== undefined && (
         <SaleCardAmount
-          label="Refund"
+          label={t("sales.detail.refundLabel")}
           value={formatCurrency(refundAmount, 2)}
         />
       )}
@@ -302,11 +307,11 @@ function SaleCardContent({ sale, location }: { sale: Sale; location: string }) {
       <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
         <span
           className="min-w-0 break-all font-mono"
-          aria-label={`ID penjualan ${sale.id}`}
+          aria-label={t("sales.detail.saleIdAria", { id: sale.id })}
         >
           {sale.id}
         </span>
-        <span aria-label={`Kasir ${sale.cashier}`}>{sale.cashier}</span>
+        <span aria-label={t("sales.detail.cashierAria", { name: sale.cashier })}>{sale.cashier}</span>
       </span>
     </span>
   );
@@ -329,6 +334,7 @@ export function SalesTransactionList({
   catalogProducts?: readonly Product[];
   paymentMethods?: readonly PaymentMethod[];
 }) {
+  const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<"detail" | "edit" | "cancel" | "refund">(
     "detail",
@@ -428,17 +434,17 @@ export function SalesTransactionList({
   return (
     <section
       className={cn(!queue && "mt-6 space-y-3")}
-      aria-label={queue ? "Antrean pesanan" : undefined}
+      aria-label={queue ? t("sales.detail.queueAria") : undefined}
       aria-labelledby={queue ? undefined : "sales-transactions-title"}
     >
       {!queue && (
         <div className="flex items-center justify-between gap-3">
           <h2 id="sales-transactions-title" className="font-semibold">
-            History Transaksi
+            {t("sales.detail.historyHeading")}
           </h2>
           {headerAction ?? (
             <span className="text-sm text-muted-foreground">
-              {sales.length} transaksi
+              {t("sales.trxCount", { count: sales.length })}
             </span>
           )}
         </div>
@@ -522,10 +528,10 @@ export function SalesTransactionList({
               !detail.isFetching &&
               sale.status === "complete" &&
               sale.total > 0;
-            let drawerTitle = "Detail transaksi";
-            if (showingEdit) drawerTitle = "Edit pembayaran";
-            if (showingCancel) drawerTitle = "Batalkan transaksi?";
-            if (showingRefund) drawerTitle = "Refund transaksi";
+            let drawerTitle = t("sales.detail.drawerDetailTitle");
+            if (showingEdit) drawerTitle = t("sales.detail.drawerEditTitle");
+            if (showingCancel) drawerTitle = t("sales.detail.drawerCancelTitle");
+            if (showingRefund) drawerTitle = t("sales.detail.drawerRefundTitle");
             return (
               <li key={sale.id} className="min-w-0">
                 <Drawer
@@ -539,7 +545,10 @@ export function SalesTransactionList({
                   <DrawerTrigger asChild>
                     <button
                       type="button"
-                      aria-label={`Detail penjualan ${cardSale.id}, ${cardLocation}`}
+                      aria-label={t("sales.detail.cardAria", {
+                        id: cardSale.id,
+                        location: cardLocation,
+                      })}
                       className="bento-surface w-full p-4 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <SaleCardContent sale={cardSale} location={cardLocation} />
@@ -576,10 +585,7 @@ export function SalesTransactionList({
                     {showingCancel && (
                       <>
                         <DrawerBody className="flow-panel space-y-2">
-                          <p>
-                            Stok produk akan dikembalikan saat transaksi
-                            dibatalkan.
-                          </p>
+                          <p>{t("sales.detail.cancelNotice")}</p>
                           {cancel.error && (
                             <p role="alert" className="text-destructive">
                               {cancel.error.message}
@@ -594,7 +600,7 @@ export function SalesTransactionList({
                               disabled={cancel.isPending}
                               onClick={() => setView("detail")}
                             >
-                              Kembali
+                              {t("sales.refund.back")}
                             </Button>
                             <Button
                               type="button"
@@ -603,7 +609,7 @@ export function SalesTransactionList({
                               disabled={cancel.isPending || !canCancel}
                               onClick={() => cancel.mutate(sale.id)}
                             >
-                              Batalkan transaksi
+                              {t("sales.detail.cancelAction")}
                             </Button>
                           </div>
                         </DrawerFooter>
@@ -616,7 +622,7 @@ export function SalesTransactionList({
                       >
                         {detailLoading && (
                           <SkeletonGroup
-                            label="Memuat detail transaksi"
+                            label={t("sales.detail.loadingDetail")}
                             className="sm:col-span-2"
                           >
                             <SkeletonRows media="thumbnail" />
@@ -628,7 +634,7 @@ export function SalesTransactionList({
                             className="space-y-3 py-6 text-center sm:col-span-2"
                           >
                             <p className="text-sm">
-                              Gagal memuat detail transaksi.
+                              {t("sales.detail.loadDetailError")}
                             </p>
                             <Button
                               type="button"
@@ -636,7 +642,7 @@ export function SalesTransactionList({
                               loading={detail.isFetching}
                               onClick={() => void detail.refetch()}
                             >
-                              Coba lagi
+                              {t("sales.retry")}
                             </Button>
                           </div>
                         )}
@@ -649,16 +655,18 @@ export function SalesTransactionList({
                               <SaleStatusBadge status={sale.status} />
                             </div>
                             <section
-                              aria-label="Produk terjual"
+                              aria-label={t("sales.productsSold")}
                               className="bento-surface px-4"
                             >
                               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b py-3">
                                 <h3 className="font-semibold">
-                                  Produk terjual
+                                  {t("sales.productsSold")}
                                 </h3>
                                 {sale.items.length > 0 && (
                                   <span className="text-xs text-muted-foreground">
-                                    {formatNominal(itemCount)} item
+                                    {t("sales.detail.itemCount", {
+                                      count: formatNominal(itemCount),
+                                    })}
                                   </span>
                                 )}
                               </div>
@@ -675,13 +683,13 @@ export function SalesTransactionList({
                               )}
                               {!sale.items.length && (
                                 <p className="py-3 text-sm text-muted-foreground">
-                                  Rincian item belum tersedia.
+                                  {t("sales.detail.itemsUnavailable")}
                                 </p>
                               )}
                               {note && (
                                 <div className="space-y-1 border-t py-3">
                                   <h4 className="font-medium">
-                                    Catatan pesanan
+                                    {t("sales.detail.orderNote")}
                                   </h4>
                                   <p className="wrap-anywhere whitespace-pre-wrap text-muted-foreground">
                                     {note}
@@ -690,15 +698,15 @@ export function SalesTransactionList({
                               )}
                             </section>
                             <section
-                              aria-label="Ringkasan pembayaran"
+                              aria-label={t("sales.detail.paymentSummary")}
                               className="bento-surface space-y-2 p-4"
                             >
                               <h3 className="font-semibold">
-                                Ringkasan pembayaran
+                                {t("sales.detail.paymentSummary")}
                               </h3>
                               <div className="flex justify-between gap-3 text-sm">
                                 <span className="text-muted-foreground">
-                                  Metode pembayaran
+                                  {t("sales.paymentMethod")}
                                 </span>
                                 <span className="min-w-0 wrap-anywhere text-right font-medium">
                                   {sale.paymentMethod}
@@ -707,7 +715,7 @@ export function SalesTransactionList({
                               {subtotal !== undefined && (
                                 <div className="flex justify-between gap-3 text-sm">
                                   <span className="text-muted-foreground">
-                                    Subtotal produk
+                                    {t("sales.detail.productSubtotal")}
                                   </span>
                                   <span className="shrink-0 tabular-nums">
                                     {formatCurrency(subtotal)}
@@ -717,7 +725,7 @@ export function SalesTransactionList({
                               {additionalPrices.length > 0 && (
                                 <div className="space-y-1 border-t pt-2 text-sm">
                                   <h4 className="font-medium">
-                                    Biaya tambahan
+                                    {t("sales.paymentEditor.additionalFees")}
                                   </h4>
                                   <dl className="space-y-1">
                                     {additionalPrices.map(
@@ -740,10 +748,12 @@ export function SalesTransactionList({
                               )}
                               {hasDiscounts && (
                                 <section
-                                  aria-label="Diskon"
+                                  aria-label={t("sales.paymentEditor.discounts")}
                                   className="space-y-1 border-t pt-2 text-sm"
                                 >
-                                  <h4 className="font-medium">Diskon</h4>
+                                  <h4 className="font-medium">
+                                    {t("sales.paymentEditor.discounts")}
+                                  </h4>
                                   <dl className="space-y-1">
                                     {discounts.map(
                                       ({ title, type, value }, index) => {
@@ -788,7 +798,7 @@ export function SalesTransactionList({
                                   )}
                                 >
                                   <span className="text-muted-foreground">
-                                    PPN
+                                    {t("sales.detail.tax")}
                                     {taxAmount !== undefined &&
                                       ` (${taxRate.toLocaleString("id-ID")}%)`}
                                   </span>
@@ -802,7 +812,7 @@ export function SalesTransactionList({
                               {paymentFeeRate > 0 && paymentFeeAmount !== 0 && (
                                 <div className="flex justify-between gap-3 text-sm">
                                   <span className="text-muted-foreground">
-                                    Fee pembayaran
+                                    {t("sales.detail.paymentFee")}
                                     {paymentFeeAmount !== undefined &&
                                       ` (${paymentFeeRate.toLocaleString("id-ID")}%)`}
                                   </span>
@@ -814,7 +824,7 @@ export function SalesTransactionList({
                                 </div>
                               )}
                               <div className="flex items-baseline justify-between gap-3 border-t pt-2 font-semibold">
-                                <span>Total pembayaran</span>
+                                <span>{t("sales.refund.totalPayment")}</span>
                                 <span className="shrink-0 text-lg tabular-nums">
                                   {formatCurrency(sale.total)}
                                 </span>
@@ -822,7 +832,7 @@ export function SalesTransactionList({
                               {isCash && (
                                 <div className="flex items-center justify-between gap-3 text-sm">
                                   <span className="text-muted-foreground">
-                                    Dibayarkan
+                                    {t("sales.detail.paidLabel")}
                                   </span>
                                   <span className="font-medium tabular-nums">
                                     {formatCurrency(sale.paid)}
@@ -832,7 +842,7 @@ export function SalesTransactionList({
                               {isCash && sale.status !== "pending" && (
                                 <div className="flex items-center justify-between gap-3 text-sm">
                                   <span className="text-muted-foreground">
-                                    Kembali
+                                    {t("sales.paymentEditor.changeLabel")}
                                   </span>
                                   <span className="font-medium tabular-nums">
                                     {formatCurrency(
@@ -847,24 +857,24 @@ export function SalesTransactionList({
                               <SaleRefundInformation sale={sale} />
                             )}
                             <section
-                              aria-label="Informasi transaksi"
+                              aria-label={t("sales.detail.transactionInfo")}
                               className={cn(
                                 "bento-surface space-y-3 p-4",
                                 !hasRefundDetails && "sm:col-span-2",
                               )}
                             >
                               <h3 className="font-semibold">
-                                Informasi transaksi
+                                {t("sales.detail.transactionInfo")}
                               </h3>
                               <SaleInformation sale={sale} />
                             </section>
                             {sale.paymentProof && (
                               <section
-                                aria-label="Bukti pembayaran"
+                                aria-label={t("sales.paymentEditor.proofTitle")}
                                 className="bento-surface overflow-hidden sm:col-span-2"
                               >
                                 <h3 className="border-b p-4 font-semibold">
-                                  Bukti pembayaran
+                                  {t("sales.paymentEditor.proofTitle")}
                                 </h3>
                                 <a
                                   href={sale.paymentProof.url}
@@ -872,7 +882,7 @@ export function SalesTransactionList({
                                   rel="noopener noreferrer"
                                   aria-label={
                                     sale.paymentProof.type === "image"
-                                      ? `Buka bukti pembayaran ${sale.id}`
+                                      ? t("sales.detail.openProofAria", { id: sale.id })
                                       : undefined
                                   }
                                   className={cn(
@@ -884,20 +894,20 @@ export function SalesTransactionList({
                                   {sale.paymentProof.type === "image" ? (
                                     <SkeletonImage
                                       src={sale.paymentProof.url}
-                                      alt={`Bukti pembayaran ${sale.id}`}
+                                      alt={`${t("sales.paymentEditor.proofTitle")} ${sale.id}`}
                                       loading="lazy"
                                       className="bg-muted/45 p-4"
                                       imageClassName="mx-auto h-auto max-w-full object-contain"
                                       pendingClassName="min-h-48"
                                       fallback={
                                         <span className="block p-4 font-medium text-link underline">
-                                          Buka bukti pembayaran
+                                          {t("sales.detail.openProof")}
                                         </span>
                                       }
                                     />
                                   ) : (
                                     (sale.paymentProof.name ??
-                                    "Buka bukti pembayaran")
+                                    t("sales.detail.openProof"))
                                   )}
                                 </a>
                               </section>
@@ -919,7 +929,7 @@ export function SalesTransactionList({
                                 setView("edit");
                               }}
                             >
-                              Edit
+                              {t("sales.detail.editButton")}
                             </Button>
                           )}
                           {canCancel && (
@@ -932,7 +942,7 @@ export function SalesTransactionList({
                                 setView("cancel");
                               }}
                             >
-                              Batalkan
+                              {t("sales.detail.cancelButton")}
                             </Button>
                           )}
                           {canRefund && (
@@ -942,7 +952,7 @@ export function SalesTransactionList({
                               disabled={busy}
                               onClick={() => setView("refund")}
                             >
-                              Refund
+                              {t("sales.detail.refundLabel")}
                             </Button>
                           )}
                         </div>
@@ -952,7 +962,7 @@ export function SalesTransactionList({
                       <DrawerFooter>
                         <DrawerClose asChild>
                           <Button type="button" variant="outline">
-                            Tutup
+                            {t("sales.detail.closeButton")}
                           </Button>
                         </DrawerClose>
                       </DrawerFooter>
@@ -983,28 +993,25 @@ export function SalesTransactionList({
             <DialogHeader>
               <DialogTitle>
                 {refundConfirmation.option.isPartial
-                  ? "Konfirmasi refund parsial?"
-                  : "Konfirmasi refund penuh?"}
+                  ? t("sales.detail.confirmPartialRefundTitle")
+                  : t("sales.detail.confirmFullRefundTitle")}
               </DialogTitle>
               <DialogDescription>
-                Refund sebesar{" "}
-                {formatCurrency(
-                  refundConfirmation.option.isPartial
-                    ? refundConfirmation.option.nominal
-                    : refundConfirmation.sale.total,
-                  2,
-                )}{" "}
-                untuk transaksi {refundConfirmation.sale.id} akan dikembalikan
-                secara tunai.{" "}
                 {refundConfirmation.option.isPartial
-                  ? "Barang tetap tercatat terjual."
-                  : "Stok barang akan dikembalikan."}
+                  ? t("sales.detail.confirmRefundDescPartial", {
+                      amount: formatCurrency(refundConfirmation.option.nominal, 2),
+                      id: refundConfirmation.sale.id,
+                    })
+                  : t("sales.detail.confirmRefundDescFull", {
+                      amount: formatCurrency(refundConfirmation.sale.total, 2),
+                      id: refundConfirmation.sale.id,
+                    })}
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="space-y-3">
               <div className="bento-surface space-y-1 p-3">
                 <p className="text-xs font-medium text-muted-foreground">
-                  Alasan refund
+                  {t("sales.refund.reasonDetail")}
                 </p>
                 <p className="whitespace-pre-wrap wrap-anywhere">
                   {refundConfirmation.option.reason}
@@ -1017,7 +1024,7 @@ export function SalesTransactionList({
               )}
               {refundDetailChanged && !refund.isError && (
                 <p role="alert" className="text-destructive">
-                  Detail transaksi berubah. Periksa kembali sebelum melanjutkan.
+                  {t("sales.detail.detailChangedError")}
                 </p>
               )}
             </DialogBody>
@@ -1028,7 +1035,7 @@ export function SalesTransactionList({
                 disabled={refund.isPending}
                 onClick={() => setRefundConfirmation(null)}
               >
-                Kembali
+                {t("sales.refund.back")}
               </Button>
               <Button
                 type="button"
@@ -1042,7 +1049,7 @@ export function SalesTransactionList({
                 }
                 onClick={() => refund.mutate(refundConfirmation)}
               >
-                Refund
+                {t("sales.detail.refundLabel")}
               </Button>
             </DialogFooter>
           </DialogContent>

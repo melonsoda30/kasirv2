@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { PageLayout } from "@/components/page-layout";
 import {
   getAdminBranch,
@@ -9,6 +10,7 @@ import { CashierDashboard } from "./cashier-dashboard";
 import { dashboardFilterScope } from "./dashboard-filters";
 
 export function DashboardPage() {
+  const { t } = useTranslation();
   const session = useAuthStore((state) => state.session);
   const branchId = getAdminBranch(session)?.id;
   const originalAccount = session?.account;
@@ -20,7 +22,7 @@ export function DashboardPage() {
         }
       : originalAccount;
   return (
-    <PageLayout title="Home" wide>
+    <PageLayout title={t("dashboard.title")} wide>
       {account &&
         (isAdminAccount(account) ? (
           <AdminDashboard

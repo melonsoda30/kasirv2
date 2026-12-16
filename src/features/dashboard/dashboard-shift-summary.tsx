@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatCurrency, formatNominal } from "@/lib/currency";
@@ -17,32 +18,33 @@ export function DailyShiftSummary({
 }: {
   summary: Extract<SessionSummaryData, { date: string }>;
 }) {
+  const { t } = useTranslation();
   const date = new Date(`${summary.date}T00:00:00+07:00`);
   const rows = [
-    ["Total pendapatan sesi", formatCurrency(summary.total_omzet)],
-    ["Uang tunai masuk", formatCurrency(summary.total_cash_in)],
-    ["Toleransi selisih", formatCurrency(summary.cash_tolerance)],
-    ["Shift di luar toleransi", formatNominal(summary.exceeded_count)],
+    [t("dashboard.shift.totalRevenue"), formatCurrency(summary.total_omzet)],
+    [t("dashboard.shift.cashIn"), formatCurrency(summary.total_cash_in)],
+    [t("dashboard.shift.tolerance"), formatCurrency(summary.cash_tolerance)],
+    [t("dashboard.shift.exceeded"), formatNominal(summary.exceeded_count)],
   ] as const;
 
   return (
     <DashboardSection
-      title="Tutup buku"
+      title={t("dashboard.sections.shiftClosing")}
       detail={
         Number.isNaN(date.getTime()) ? summary.date : summaryDate.format(date)
       }
     >
       <div className="flex flex-wrap gap-2 tabular-nums">
         <StatusBadge tone="neutral">
-          {formatNominal(summary.count)} shift
+          {t("dashboard.shift.count", { count: formatNominal(summary.count) })}
         </StatusBadge>
         <StatusBadge tone={summary.open_count > 0 ? "ready" : "neutral"}>
-          {formatNominal(summary.open_count)} aktif
+          {t("dashboard.shift.active", { count: formatNominal(summary.open_count) })}
         </StatusBadge>
         <StatusBadge
           tone={summary.total_difference !== 0 ? "warning" : "neutral"}
         >
-          Selisih {formatCurrency(summary.total_difference)}
+          {t("dashboard.shift.difference", { amount: formatCurrency(summary.total_difference) })}
         </StatusBadge>
       </div>
       <dl className="divide-y text-sm">
@@ -57,7 +59,7 @@ export function DailyShiftSummary({
         ))}
       </dl>
       <Button asChild variant="outline" size="sm">
-        <Link to="/sesi-kas">Riwayat shift</Link>
+        <Link to="/sesi-kas">{t("dashboard.shift.history")}</Link>
       </Button>
     </DashboardSection>
   );

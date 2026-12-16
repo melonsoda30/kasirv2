@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { InputNominal } from "@/components/input-nominal";
@@ -24,6 +25,7 @@ import { useProductCatalog } from "./use-product-catalog";
 import type { Product } from "./sample-products";
 
 export function ProductCopyDrawer({ product }: { product: Product }) {
+  const { t } = useTranslation();
   const id = useId();
   const formId = `${id}-form`;
   const branchInputId = `${id}-branch`;
@@ -48,12 +50,14 @@ export function ProductCopyDrawer({ product }: { product: Product }) {
     mutationFn: (input: CopyProductInput) => copyProductToBranch(product, input),
     meta: { toast: false },
     onSuccess: async (branchName) => {
-      toast.success(`${product.title} berhasil ditambahkan ke ${branchName}.`);
+      toast.success(
+        t("products.copy.success", { title: product.title, branch: branchName }),
+      );
       await queryClient.invalidateQueries({ queryKey: ["products"] });
     },
   });
   const errorMessage = isAxiosError<{ msg?: string }>(copy.error)
-    ? copy.error.response?.data?.msg || "Gagal menyalin produk. Silakan coba lagi."
+    ? copy.error.response?.data?.msg || t("products.copy.error")
     : copy.error?.message;
 
   useEffect(() => {
@@ -76,23 +80,23 @@ export function ProductCopyDrawer({ product }: { product: Product }) {
       }}
     >
       <DrawerTrigger asChild>
-        <Button type="button" variant="outline" className="min-w-0 whitespace-normal">Salin ke cabang</Button>
+        <Button type="button" variant="outline" className="min-w-0 whitespace-normal">{t("products.copy.trigger")}</Button>
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Salin produk</DrawerTitle>
+          <DrawerTitle>{t("products.copy.title")}</DrawerTitle>
           <DrawerDescription>{product.title} · {source}</DrawerDescription>
         </DrawerHeader>
         <DrawerBody>
-          {catalog.isPending && <p role="status" className="text-muted-foreground">Memuat cabang tujuan…</p>}
+          {catalog.isPending && <p role="status" className="text-muted-foreground">{t("products.copy.loadingBranches")}</p>}
           {catalog.isError && (
             <div className="space-y-2">
-              <p role="alert" className="text-destructive">Gagal memuat ketersediaan produk.</p>
-              <Button type="button" variant="outline" loading={catalog.isFetching} onClick={() => void catalog.refetch()}>Coba lagi</Button>
+              <p role="alert" className="text-destructive">{t("products.copy.loadError")}</p>
+              <Button type="button" variant="outline" loading={catalog.isFetching} onClick={() => void catalog.refetch()}>{t("products.retry")}</Button>
             </div>
           )}
           {catalog.isSuccess && destinations.length === 0 && (
-            <p className="text-sm text-muted-foreground">Tidak ada cabang tujuan yang tersedia untuk produk ini.</p>
+            <p className="text-sm text-muted-foreground">{t("products.copy.noDestinations")}</p>
           )}
           {catalog.isSuccess && destinations.length > 0 && (
             <form
@@ -105,13 +109,13 @@ export function ProductCopyDrawer({ product }: { product: Product }) {
             >
               <fieldset disabled={copy.isPending} className="min-w-0 space-y-4">
                 <div className="space-y-2">
-                  <label htmlFor={branchInputId} className="text-sm font-medium">Cabang tujuan</label>
+                  <label htmlFor={branchInputId} className="text-sm font-medium">{t("products.copy.targetBranch")}</label>
                   <SelectCombobox
                     id={branchInputId}
-                    aria-label="Cabang tujuan"
+                    aria-label={t("products.copy.targetBranch")}
                     options={destinations.map(({ id, name }) => ({ value: id, label: name }))}
-                    placeholder="Pilih cabang"
-                    emptyMessage="Tidak ada cabang yang cocok."
+                    placeholder={t("products.copy.selectBranch")}
+                    emptyMessage={t("products.copy.emptyBranch")}
                     disabled={copy.isPending}
                     value={validDestination ? branchId : ""}
                     onChange={(value) => {
@@ -126,7 +130,7 @@ export function ProductCopyDrawer({ product }: { product: Product }) {
                 />
                 {useStock && (
                   <div className="space-y-2">
-                    <label htmlFor={stockInputId} className="text-sm font-medium">Stok awal</label>
+                    <label htmlFor={stockInputId} className="text-sm font-medium">{t("products.copy.initialStock")}</label>
                     <InputNominal
                       id={stockInputId}
                       value={stock}
@@ -136,7 +140,7 @@ export function ProductCopyDrawer({ product }: { product: Product }) {
                       aria-describedby={invalidStock ? stockErrorId : undefined}
                     />
                     {invalidStock && (
-                      <p id={stockErrorId} className="text-sm text-destructive">Isi stok awal dengan bilangan bulat 0 atau lebih.</p>
+                      <p id={stockErrorId} className="text-sm text-destructive">{t("products.copy.invalidStock")}</p>
                     )}
                   </div>
                 )}
@@ -147,10 +151,10 @@ export function ProductCopyDrawer({ product }: { product: Product }) {
         </DrawerBody>
         <DrawerFooter actions>
           <DrawerClose asChild>
-            <Button ref={cancelButton} type="button" variant="outline" disabled={copy.isPending}>Batal</Button>
+            <Button ref={cancelButton} type="button" variant="outline" disabled={copy.isPending}>{t("products.cancel")}</Button>
           </DrawerClose>
           <Button type="submit" form={formId} loading={copy.isPending} disabled={!validDestination || invalidStock}>
-            Salin produk
+            {t("products.copy.title")}
           </Button>
         </DrawerFooter>
       </DrawerContent>

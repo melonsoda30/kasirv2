@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Branch } from "@/features/auth/auth-store";
@@ -26,7 +27,12 @@ export function ProductSortFilters({
   onFiltersChange: (filters: ProductFilters) => void;
   onSortChange: (sort: ProductSort) => void;
 }) {
-  const statusLabel = filters.status === "active" ? "Aktif" : "Nonaktif";
+  const { t } = useTranslation();
+  const statusLabel = filters.status === "active" ? t("products.active") : t("products.inactive");
+  const sortOptions = productSortOptions.map(({ value }) => ({
+    value,
+    label: t(`products.sort.${value}`),
+  }));
   const filterChips = [
     ...(!hideStore && filters.store !== "all"
       ? [{
@@ -55,7 +61,7 @@ export function ProductSortFilters({
           onSave={onFiltersChange}
         />
         <ProductSortDrawer
-          options={productSortOptions}
+          options={sortOptions}
           sort={sort}
           defaultSort={defaultProductSort}
           onSave={onSortChange}
@@ -64,7 +70,7 @@ export function ProductSortFilters({
       {filterChips.length > 0 && (
         <div
           role="group"
-          aria-label="Filter aktif"
+          aria-label={t("products.activeFiltersAria")}
           className="page-gutter flex h-11 items-start gap-2 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
         >
           {filterChips.map(({ key, label }) => (
@@ -74,7 +80,7 @@ export function ProductSortFilters({
               variant="secondary"
               size="sm"
               className="rounded-full"
-              aria-label={`Hapus filter ${key} ${label}`}
+              aria-label={t("products.removeFilterAria", { key, label })}
               onClick={() => onFiltersChange({ ...filters, [key]: "all" })}
             >
               {label}
