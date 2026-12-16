@@ -1,4 +1,4 @@
-﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
 import { parseISO } from "date-fns";
@@ -59,6 +59,7 @@ import { DemoResetButton } from "@/features/profile/demo-reset-button";
 import { refreshProfile } from "@/features/profile/profile-api";
 import { profileImageUrl } from "@/features/profile/profile-image";
 import { HppSetting } from "@/features/settings/hpp-setting";
+import { LanguageSetting } from "@/features/settings/language-setting";
 import { clearStoreCache } from "@/features/settings/store-settings-query";
 import { logoutSession } from "@/lib/api";
 import { formatDate } from "@/lib/date";
@@ -311,6 +312,9 @@ function ProfilePage() {
                 </Link>
               </li>
             ))}
+            <li>
+              <LanguageSetting className={menuRowClass} />
+            </li>
             {cashierMode && clearCacheRow}
           </ul>
         </section>

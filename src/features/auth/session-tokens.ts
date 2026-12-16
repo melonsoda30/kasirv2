@@ -1,4 +1,5 @@
 import { normalizeSessionLicense, type Account, type AuthSession, type SessionLicense } from "./auth-store";
+import { isAppLanguage, setAppLanguage } from "@/lib/i18n";
 
 export interface SessionTokenResponse {
   token?: string;
@@ -40,7 +41,7 @@ export interface AuthSessionResponse {
   data?: SessionTokenResponse & {
     user: {
       id: string; img: string; username: string; fullname: string; email: string;
-      phone: string; address: string; level: string; level_slug: string; role: string;
+      phone: string; address: string; level: string; level_slug: string; role: string; language?: string;
     };
     license?: SessionLicense | null;
     store: NonNullable<Account["store"]>;
@@ -61,9 +62,13 @@ export function readAuthSession(response: AuthSessionResponse, fallback: string)
     account_fullname: user.fullname || "", account_email: user.email || "",
     account_phone: user.phone || "", account_address: user.address || "",
     account_level: user.level, account_role: user.role,
+    ...(user.language ? { account_language: user.language } : {}),
     event_id: store.id, event_location: store.name, event_level: user.level_slug,
     event_shift: "", store,
     ...(license == null ? {} : { license: normalizeSessionLicense(license) }),
   };
+  if (isAppLanguage(user.language)) {
+    void setAppLanguage(user.language);
+  }
   return { account, ...readSessionTokens(payload) };
 }

@@ -2,6 +2,7 @@ import axios from 'axios'
 import type { AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
 import { getAuthSession, hasValidRefreshToken, useAuthStore, type AuthSession } from '../features/auth/auth-store'
 import { readAuthSession, type AuthSessionResponse } from '../features/auth/session-tokens'
+import { getCurrentLanguage } from './i18n'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://kasirv2.dhcsupplement.co.id/API'
 export const authUrl = '/login.php'
@@ -84,7 +85,10 @@ export async function logoutSession() {
 }
 
 api.interceptors.request.use(async (config: AuthRequestConfig) => {
-  if (config.url === authUrl) return config
+  if (config.url === authUrl) {
+    config.params = { lang: getCurrentLanguage(), ...config.params }
+    return config
+  }
   const { sessionVersion } = useAuthStore.getState()
   if (config.sessionVersion !== undefined && config.sessionVersion !== sessionVersion) throw new axios.CanceledError('Sesi berubah.')
 

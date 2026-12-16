@@ -16,7 +16,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { MobileLayout } from "../components/mobile-layout";
 import { Button } from "../components/ui/button";
 
-const authRoutes = new Set(['/login', '/daftar'])
+const authRoutes = new Set(['/login', '/daftar', '/lupa-password', '/verifikasi-password'])
 const renewalDismissalKey = 'kasirv2.dismissed-renewals'
 const profileRoutes = new Set(['/profil', '/profil_/edit', '/profil_/ganti-password'])
 const cashierRoutes = new Set([
@@ -33,6 +33,11 @@ const cashierRoutes = new Set([
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
     beforeLoad: ({ location, matches }) => {
+      const searchParams = new URLSearchParams(location.searchStr)
+      if (searchParams.get('action') === 'reset-password') {
+        const token = searchParams.get('token')?.trim() ?? ''
+        throw redirect({ to: '/verifikasi-password', search: { token }, replace: true })
+      }
       if (authRoutes.has(location.pathname.replace(/\/+$/, ''))) return
 
       const check = () => {
@@ -107,12 +112,17 @@ function RootLayout() {
   const daysLeft = license?.days_left
   const trial = isTrialAccount(session.account)
   const trialEnded = hasTrialEnded(session.account)
-  const renewalKey = trialEnded
-    ? JSON.stringify([session.account.event_id, session.account.account_id, 'trial'])
-    : JSON.stringify([session.account.event_id, license?.expires_at])
-  const subscriptionExpiring = !trial && license?.has_license && license.is_active &&
+  const subscriptionExpired = !trial && Boolean(license) &&
+    (license?.is_active === false || license?.status === 'expired' || (daysLeft != null && daysLeft < 0))
+  const subscriptionExpiring = !trial && !subscriptionExpired && license?.has_license && license.is_active &&
     daysLeft != null && daysLeft >= 0 && daysLeft < 7
-  const showRenewal = (trialEnded || subscriptionExpiring) && !dismissedRenewals.includes(renewalKey)
+  let renewalKey = JSON.stringify([session.account.event_id, license?.expires_at])
+  if (trialEnded) {
+    renewalKey = JSON.stringify([session.account.event_id, session.account.account_id, 'trial'])
+  } else if (subscriptionExpired) {
+    renewalKey = JSON.stringify([session.account.event_id, license?.expires_at, 'expired'])
+  }
+  const showRenewal = (trialEnded || subscriptionExpired || subscriptionExpiring) && !dismissedRenewals.includes(renewalKey)
 
   function dismissRenewal() {
     const dismissed = [...dismissedRenewals, renewalKey]
@@ -122,7 +132,7 @@ function RootLayout() {
   return (
     <MobileLayout
       showBottomNav={!isPayment && !needsBranch}
-      banner={showRenewal && <SubscriptionReminder trialEnded={trialEnded} daysLeft={daysLeft} canRenew={isAdminAccount(session.account)} onDismiss={dismissRenewal} />}
+      banner={showRenewal && <SubscriptionReminder trialEnded={trialEnded} expired={subscriptionExpired} daysLeft={daysLeft} canRenew={isAdminAccount(session.account)} onDismiss={dismissRenewal} />}
     >
       {needsBranch && !showTrialLimit && <AdminBranchSelection key={session.account.account_id} account={session.account} />}
       {!needsBranch && <Outlet />}

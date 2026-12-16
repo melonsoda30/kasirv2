@@ -3,7 +3,6 @@ import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
 import { StoreBranches } from "./store-branches";
-import { StoreEditDrawer } from "./store-edit-drawer";
 import { useStore, type AdminStore } from "./stores-api";
 
 function StoreSummary({ store }: { store: AdminStore }) {
@@ -32,7 +31,6 @@ function StoreSummary({ store }: { store: AdminStore }) {
           </address>
         )}
       </div>
-      <StoreEditDrawer key={store.store_id} store={store} />
     </section>
   );
 }

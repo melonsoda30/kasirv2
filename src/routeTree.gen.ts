@@ -14,6 +14,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as DaftarRouteImport } from './routes/daftar'
 import { Route as LanggananRouteImport } from './routes/langganan'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LupaPasswordRouteImport } from './routes/lupa-password'
 import { Route as OrderRouteImport } from './routes/order'
 import { Route as PenjualanRouteImport } from './routes/penjualan'
 import { Route as ProdukRouteImport } from './routes/produk'
@@ -23,6 +24,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StokRouteImport } from './routes/stok'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as UsersRouteImport } from './routes/users'
+import { Route as VerifikasiPasswordRouteImport } from './routes/verifikasi-password'
 import { Route as PaymentOrderIdRouteImport } from './routes/payment.$orderId'
 import { Route as ProdukTambahRouteImport } from './routes/produk_.tambah'
 import { Route as ProfilEditRouteImport } from './routes/profil_.edit'
@@ -57,6 +59,11 @@ const LanggananRoute = LanggananRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LupaPasswordRoute = LupaPasswordRouteImport.update({
+  id: '/lupa-password',
+  path: '/lupa-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrderRoute = OrderRouteImport.update({
@@ -102,6 +109,11 @@ const StoreRoute = StoreRouteImport.update({
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifikasiPasswordRoute = VerifikasiPasswordRouteImport.update({
+  id: '/verifikasi-password',
+  path: '/verifikasi-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PaymentOrderIdRoute = PaymentOrderIdRouteImport.update({
@@ -161,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/daftar': typeof DaftarRoute
   '/langganan': typeof LanggananRoute
   '/login': typeof LoginRoute
+  '/lupa-password': typeof LupaPasswordRoute
   '/order': typeof OrderRoute
   '/penjualan': typeof PenjualanRoute
   '/produk': typeof ProdukRoute
@@ -170,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/stok': typeof StokRoute
   '/store': typeof StoreRoute
   '/users': typeof UsersRoute
+  '/verifikasi-password': typeof VerifikasiPasswordRoute
   '/payment/$orderId': typeof PaymentOrderIdRoute
   '/produk/tambah': typeof ProdukTambahRoute
   '/profil/edit': typeof ProfilEditRoute
@@ -187,6 +201,7 @@ export interface FileRoutesByTo {
   '/daftar': typeof DaftarRoute
   '/langganan': typeof LanggananRoute
   '/login': typeof LoginRoute
+  '/lupa-password': typeof LupaPasswordRoute
   '/order': typeof OrderRoute
   '/penjualan': typeof PenjualanRoute
   '/produk': typeof ProdukRoute
@@ -196,6 +211,7 @@ export interface FileRoutesByTo {
   '/stok': typeof StokRoute
   '/store': typeof StoreRoute
   '/users': typeof UsersRoute
+  '/verifikasi-password': typeof VerifikasiPasswordRoute
   '/payment/$orderId': typeof PaymentOrderIdRoute
   '/produk/tambah': typeof ProdukTambahRoute
   '/profil/edit': typeof ProfilEditRoute
@@ -214,6 +230,7 @@ export interface FileRoutesById {
   '/daftar': typeof DaftarRoute
   '/langganan': typeof LanggananRoute
   '/login': typeof LoginRoute
+  '/lupa-password': typeof LupaPasswordRoute
   '/order': typeof OrderRoute
   '/penjualan': typeof PenjualanRoute
   '/produk': typeof ProdukRoute
@@ -223,6 +240,7 @@ export interface FileRoutesById {
   '/stok': typeof StokRoute
   '/store': typeof StoreRoute
   '/users': typeof UsersRoute
+  '/verifikasi-password': typeof VerifikasiPasswordRoute
   '/payment/$orderId': typeof PaymentOrderIdRoute
   '/produk_/tambah': typeof ProdukTambahRoute
   '/profil_/edit': typeof ProfilEditRoute
@@ -242,6 +260,7 @@ export interface FileRouteTypes {
     | '/daftar'
     | '/langganan'
     | '/login'
+    | '/lupa-password'
     | '/order'
     | '/penjualan'
     | '/produk'
@@ -251,6 +270,7 @@ export interface FileRouteTypes {
     | '/stok'
     | '/store'
     | '/users'
+    | '/verifikasi-password'
     | '/payment/$orderId'
     | '/produk/tambah'
     | '/profil/edit'
@@ -268,6 +288,7 @@ export interface FileRouteTypes {
     | '/daftar'
     | '/langganan'
     | '/login'
+    | '/lupa-password'
     | '/order'
     | '/penjualan'
     | '/produk'
@@ -277,6 +298,7 @@ export interface FileRouteTypes {
     | '/stok'
     | '/store'
     | '/users'
+    | '/verifikasi-password'
     | '/payment/$orderId'
     | '/produk/tambah'
     | '/profil/edit'
@@ -294,6 +316,7 @@ export interface FileRouteTypes {
     | '/daftar'
     | '/langganan'
     | '/login'
+    | '/lupa-password'
     | '/order'
     | '/penjualan'
     | '/produk'
@@ -303,6 +326,7 @@ export interface FileRouteTypes {
     | '/stok'
     | '/store'
     | '/users'
+    | '/verifikasi-password'
     | '/payment/$orderId'
     | '/produk_/tambah'
     | '/profil_/edit'
@@ -321,6 +345,7 @@ export interface RootRouteChildren {
   DaftarRoute: typeof DaftarRoute
   LanggananRoute: typeof LanggananRoute
   LoginRoute: typeof LoginRoute
+  LupaPasswordRoute: typeof LupaPasswordRoute
   OrderRoute: typeof OrderRoute
   PenjualanRoute: typeof PenjualanRoute
   ProdukRoute: typeof ProdukRoute
@@ -330,6 +355,7 @@ export interface RootRouteChildren {
   StokRoute: typeof StokRoute
   StoreRoute: typeof StoreRoute
   UsersRoute: typeof UsersRoute
+  VerifikasiPasswordRoute: typeof VerifikasiPasswordRoute
   PaymentOrderIdRoute: typeof PaymentOrderIdRoute
   ProdukTambahRoute: typeof ProdukTambahRoute
   ProfilEditRoute: typeof ProfilEditRoute
@@ -377,6 +403,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lupa-password': {
+      id: '/lupa-password'
+      path: '/lupa-password'
+      fullPath: '/lupa-password'
+      preLoaderRoute: typeof LupaPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/order': {
@@ -440,6 +473,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verifikasi-password': {
+      id: '/verifikasi-password'
+      path: '/verifikasi-password'
+      fullPath: '/verifikasi-password'
+      preLoaderRoute: typeof VerifikasiPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/payment/$orderId': {
@@ -521,6 +561,7 @@ const rootRouteChildren: RootRouteChildren = {
   DaftarRoute: DaftarRoute,
   LanggananRoute: LanggananRoute,
   LoginRoute: LoginRoute,
+  LupaPasswordRoute: LupaPasswordRoute,
   OrderRoute: OrderRoute,
   PenjualanRoute: PenjualanRoute,
   ProdukRoute: ProdukRoute,
@@ -530,6 +571,7 @@ const rootRouteChildren: RootRouteChildren = {
   StokRoute: StokRoute,
   StoreRoute: StoreRoute,
   UsersRoute: UsersRoute,
+  VerifikasiPasswordRoute: VerifikasiPasswordRoute,
   PaymentOrderIdRoute: PaymentOrderIdRoute,
   ProdukTambahRoute: ProdukTambahRoute,
   ProfilEditRoute: ProfilEditRoute,

@@ -8,7 +8,6 @@ import {
   Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle,
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import type { Branch } from "@/features/auth/auth-store";
 import { useSaveBranch } from "./stores-api";
 
@@ -50,7 +49,6 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
 
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get("name") ?? "").trim();
-    const address = String(fields.get("address") ?? "").trim();
     if (!name) {
       setValidationError("Isi nama cabang.");
       return;
@@ -58,8 +56,8 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
 
     setValidationError("");
     save.mutate(editingBranch
-      ? { action: "edit_branch", branchId: editingBranch.id, name, address }
-      : { action: "add_branch", name, address },
+      ? { action: "edit_branch", branchId: editingBranch.id, name }
+      : { action: "add_branch", name },
     { onSuccess: () => setEditor(null) });
   }
 
@@ -112,10 +110,6 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
                 <label htmlFor="store-branch-name" className="block text-sm font-medium">Nama cabang</label>
                 <Input id="store-branch-name" name="name" defaultValue={editingBranch?.name} required
                   aria-invalid={!!validationError} onChange={() => setValidationError("")} />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="store-branch-address" className="block text-sm font-medium">Alamat cabang</label>
-                <Textarea id="store-branch-address" name="address" defaultValue={editingBranch?.address ?? ""} />
               </div>
             </fieldset>
             {(validationError || save.error) && (

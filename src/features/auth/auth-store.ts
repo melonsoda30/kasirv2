@@ -39,6 +39,7 @@ export interface Account {
   account_id: string
   account_level?: string
   account_role?: string
+  account_language?: string
   license?: Partial<Omit<AccountLicense, 'trial'>> & Pick<AccountLicense, 'trial'>
   store?: {
     id: string; name: string; city: string; address: string; all_branches: boolean
