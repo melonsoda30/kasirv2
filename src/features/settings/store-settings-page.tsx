@@ -1,4 +1,5 @@
-﻿import type { ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
@@ -23,11 +24,12 @@ export function StoreSettingsPage({
     update: SaveStoreSettings,
   ) => ReactNode;
 }) {
+  const { t } = useTranslation();
   const { data, settings, isPending, error, refetch, isFetching, save } = useEditableStoreSettings(allowEmptySettings);
   return (
     <PageLayout title={title} prevLink="/profil" compactHeader={compactHeader} headerAction={settings && headerAction?.(settings, save)}>
       {isPending && (
-        <SkeletonGroup label="Memuat pengaturan">
+        <SkeletonGroup label={t("settings.loading")}>
           <SkeletonRows />
         </SkeletonGroup>
       )}
@@ -42,11 +44,11 @@ export function StoreSettingsPage({
             loading={isFetching}
             onClick={() => void refetch()}
           >
-            Coba lagi
+            {t("common.retry")}
           </Button>
         </div>
       )}
-      {data === null && !settings && <p className="text-sm text-muted-foreground">Belum ada pengaturan untuk toko ini.</p>}
+      {data === null && !settings && <p className="text-sm text-muted-foreground">{t("settings.empty")}</p>}
       {settings && <>{children(settings, save)}</>}
     </PageLayout>
   );

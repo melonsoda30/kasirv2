@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { cn } from "cn";
@@ -54,6 +55,7 @@ export function SubscriptionPage({
   account: Account;
   sessionVersion: number;
 }) {
+  const { t } = useTranslation();
   const storageKey = renewalStorageKey(account);
   const [invoice, setInvoice] = useState<PendingRenewal | undefined>(() => {
     try {
@@ -95,7 +97,7 @@ export function SubscriptionPage({
     license?.plan_name ||
     currentPlan?.name ||
     currentCode ||
-    (isTrial ? "Masa uji" : "Paket saat ini");
+    (isTrial ? t("subscription.trialLabel") : t("subscription.currentPlan"));
   const currentChoice = currentCode || "";
   const selectedCode = planCode ?? (isTrial ? plans[0]?.code : currentChoice);
   const selectedPlan = plans.find(({ code }) => code === selectedCode);
@@ -142,7 +144,7 @@ export function SubscriptionPage({
   const trialExhausted = hasReachedTrialLimit(account);
   const expired = !license?.is_active || trialExhausted;
   const showRemainingDays = daysLeft !== undefined && !expired;
-  const licenseStatus = trialExhausted ? "Trial habis" : license?.status_label;
+  const licenseStatus = trialExhausted ? t("subscription.trial.limitTitle") : license?.status_label;
 
   useEffect(() => {
     if (
@@ -242,41 +244,41 @@ export function SubscriptionPage({
         /* Keep the invoice in memory. */
       }
     } catch (cause) {
-      setError(registrationError(cause, "Gagal membuat tagihan langganan."));
+      setError(registrationError(cause, t("subscription.createInvoiceError")));
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   }
 
-  const actionLabel = isTrial ? "Berlangganan" : "Perbarui";
+  const actionLabel = isTrial ? t("subscription.trial.subscribe") : t("subscription.updateAction");
   let dialogTitle = actionLabel;
   if (billing)
-    dialogTitle = renewed ? "Pembayaran selesai" : "Tagihan langganan";
+    dialogTitle = renewed ? t("subscription.paymentDoneTitle") : t("subscription.invoiceTitle");
   const showCurrentOption = !isTrial && (!chooseFromCatalog || !currentPlan);
 
   return (
-    <PageLayout title="Langganan" prevLink="/profil" branchSwitcher={null}>
+    <PageLayout title={t("subscription.title")} prevLink="/profil" branchSwitcher={null}>
       <section
         className="bento-surface space-y-4 p-4 sm:p-5"
         aria-labelledby="current-plan-title"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Paket saat ini</p>
+            <p className="text-xs text-muted-foreground">{t("subscription.currentPlan")}</p>
             <h2 id="current-plan-title" className="mt-1 text-lg font-semibold">
               {currentName}
             </h2>
           </div>
           <StatusBadge tone={expired ? "warning" : "ready"}>
-            {licenseStatus || (expired ? "Tidak aktif" : "Aktif")}
+            {licenseStatus || (expired ? t("subscription.statusInactive") : t("common.active"))}
           </StatusBadge>
         </div>
         {(!isTrial || showRemainingDays) && (
           <dl className="grid grid-cols-2 gap-3 border-t pt-4 text-sm">
             {!isTrial && (
               <div>
-                <dt className="text-muted-foreground">Berlaku hingga</dt>
+                <dt className="text-muted-foreground">{t("subscription.validUntil")}</dt>
                 <dd className="mt-1 font-medium">
                   {expiryLabel(license?.expires_at)}
                 </dd>
@@ -284,14 +286,14 @@ export function SubscriptionPage({
             )}
             {showRemainingDays && (
               <div>
-                <dt className="text-muted-foreground">Sisa masa berlaku</dt>
-                <dd className="mt-1 font-medium">{daysLeft} hari</dd>
+                <dt className="text-muted-foreground">{t("subscription.remainingPeriod")}</dt>
+                <dd className="mt-1 font-medium">{t("subscription.daysCount", { count: daysLeft })}</dd>
               </div>
             )}
           </dl>
         )}
         <Button type="button" onClick={() => changeOpen(true)}>
-          {billing && !renewed ? "Lihat tagihan" : actionLabel}
+          {billing && !renewed ? t("subscription.viewInvoice") : actionLabel}
         </Button>
       </section>
 
@@ -301,15 +303,15 @@ export function SubscriptionPage({
             <DialogTitle>{dialogTitle}</DialogTitle>
             <DialogDescription>
               {renewed &&
-                `Langganan aktif hingga ${expiryLabel(renewedExpiry)}.`}
-              {billing && !renewed && `Invoice ${billing.invoice_no}`}
-              {!billing && "Pembayaran berlaku untuk seluruh akun toko."}
+                t("subscription.activeUntil", { date: expiryLabel(renewedExpiry) })}
+              {billing && !renewed && t("subscription.invoiceNo", { no: billing.invoice_no })}
+              {!billing && t("subscription.appliesToAllAccounts")}
             </DialogDescription>
           </DialogHeader>
           {!billing && (
             <DialogBody className="space-y-3">
               <fieldset className="grid gap-2" disabled={busy}>
-                <legend className="sr-only">Pilih paket langganan</legend>
+                <legend className="sr-only">{t("subscription.selectPlanLegend")}</legend>
                 {showCurrentOption && (
                   <PlanOption
                     code={currentChoice}
@@ -339,12 +341,12 @@ export function SubscriptionPage({
                   onClick={() => setShowPlans(true)}
                   disabled={busy}
                 >
-                  Perbarui
+                  {t("subscription.updateAction")}
                 </Button>
               )}
               {chooseFromCatalog && pricingQuery.isPending && (
                 <Skeleton
-                  aria-label="Memuat paket"
+                  aria-label={t("subscription.loadingPlans")}
                   className="h-14 w-full rounded-xl"
                 />
               )}
@@ -359,7 +361,7 @@ export function SubscriptionPage({
                     size="sm"
                     onClick={() => void pricingQuery.refetch()}
                   >
-                    Muat ulang
+                    {t("subscription.reload")}
                   </Button>
                 </div>
               )}
@@ -367,7 +369,7 @@ export function SubscriptionPage({
                 pricingQuery.isSuccess &&
                 plans.length === 0 && (
                   <p className="text-muted-foreground">
-                    Belum ada paket berlangganan yang tersedia.
+                    {t("subscription.noPlansAvailable")}
                   </p>
                 )}
               {error && (
@@ -381,44 +383,43 @@ export function SubscriptionPage({
             <DialogBody className="space-y-3">
               <dl className="grid grid-cols-2 gap-3 rounded-xl border p-3">
                 <div className="col-span-2">
-                  <dt className="text-muted-foreground">Total tagihan</dt>
+                  <dt className="text-muted-foreground">{t("subscription.totalBill")}</dt>
                   <dd className="text-lg font-semibold">
                     {billing.amount_text}
                   </dd>
                 </div>
                 {billing.account_count > 0 && (
                   <div>
-                    <dt className="text-muted-foreground">Jumlah akun</dt>
+                    <dt className="text-muted-foreground">{t("subscription.accountCountLabel")}</dt>
                     <dd className="font-medium">
-                      {billing.account_count} akun
+                      {t("subscription.accountCount", { count: billing.account_count })}
                     </dd>
                   </div>
                 )}
                 <div>
-                  <dt className="text-muted-foreground">Durasi</dt>
+                  <dt className="text-muted-foreground">{t("subscription.durationLabel")}</dt>
                   <dd className="font-medium">
-                    {billing.duration_months} bulan
+                    {t("subscription.monthsCount", { count: billing.duration_months })}
                   </dd>
                 </div>
               </dl>
               {billing.expires_at && !invoiceExpired && (
                 <p className="text-muted-foreground">
-                  Batas pembayaran {billing.expires_at}
+                  {t("subscription.paymentDeadline", { time: billing.expires_at })}
                 </p>
               )}
               {billing.manual && (
                 <p>
                   {billing.message ||
-                    "Hubungi admin LicenseHub untuk instruksi transfer dan konfirmasi pembayaran."}
+                    t("subscription.manualTransferNotice")}
                 </p>
               )}
               {!billing.manual && !paymentUrl && !invoiceExpired && (
-                <p>Tautan pembayaran belum tersedia.</p>
+                <p>{t("subscription.linkUnavailable")}</p>
               )}
               {invoiceExpired && (
                 <p>
-                  Tagihan kedaluwarsa. Jika sudah membayar, tunggu konfirmasi
-                  otomatis.
+                  {t("subscription.invoiceExpiredNotice")}
                 </p>
               )}
               {statusQuery.isError && (
@@ -428,7 +429,7 @@ export function SubscriptionPage({
               )}
               {!statusQuery.isError && !invoiceExpired && (
                 <p role="status" className="text-muted-foreground">
-                  Menunggu konfirmasi pembayaran.
+                  {t("subscription.waitingConfirmation")}
                 </p>
               )}
             </DialogBody>
@@ -442,7 +443,7 @@ export function SubscriptionPage({
                   disabled={busy}
                   onClick={() => changeOpen(false)}
                 >
-                  Batal
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="button"
@@ -450,7 +451,7 @@ export function SubscriptionPage({
                   disabled={!canPay}
                   onClick={() => void submit()}
                 >
-                  Bayar
+                  {t("subscription.pay")}
                 </Button>
               </>
             )}
@@ -463,7 +464,7 @@ export function SubscriptionPage({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Bayar <ExternalLink aria-hidden="true" />
+                      {t("subscription.pay")} <ExternalLink aria-hidden="true" />
                     </a>
                   </Button>
                 )}
@@ -481,14 +482,14 @@ export function SubscriptionPage({
                       }
                     }}
                   >
-                    Buat tagihan baru
+                    {t("subscription.createNewInvoice")}
                   </Button>
                 )}
               </>
             )}
             {renewed && (
               <Button type="button" onClick={() => changeOpen(false)}>
-                Selesai
+                {t("common.done")}
               </Button>
             )}
           </DialogFooter>
@@ -513,6 +514,7 @@ function PlanOption({
   selected: boolean;
   onSelect: (code: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <label
       className={cn(
@@ -531,13 +533,13 @@ function PlanOption({
         <span className="block font-medium">{name}</span>
         {price !== undefined && (
           <span className="text-xs text-muted-foreground">
-            {formatCurrency(price)} per akun
+            {t("subscription.pricePerAccount", { price: formatCurrency(price) })}
           </span>
         )}
       </span>
       {current && (
         <StatusBadge tone="neutral" className="shrink-0">
-          Saat ini
+          {t("subscription.currentBadge")}
         </StatusBadge>
       )}
     </label>

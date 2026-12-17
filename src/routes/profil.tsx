@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { cn } from "cn";
 import { parseISO } from "date-fns";
 import { toast } from "sonner";
@@ -70,9 +72,9 @@ export const Route = createFileRoute("/profil")({
 });
 
 const accountMenus = [
-  { label: "Ganti Password", icon: LockKeyhole, to: "/profil/ganti-password" },
-  { label: "Pengguna", icon: Users, to: "/users" },
-  { label: "Langganan", icon: CreditCard, to: "/langganan" },
+  { labelKey: "profile.menu.changePassword", icon: LockKeyhole, to: "/profil/ganti-password" },
+  { labelKey: "profile.menu.users", icon: Users, to: "/users" },
+  { labelKey: "profile.menu.subscription", icon: CreditCard, to: "/langganan" },
 ] as const;
 
 const menuRowClass =
@@ -119,31 +121,36 @@ function ProfileAction({
   );
 }
 
-function licenseLabel(account?: Account) {
+function licenseLabel(t: TFunction, account?: Account) {
   const license = account?.license;
   if (!license) return;
 
   const { days_left: daysLeft, expires_at: expiresAt, has_license: hasLicense, is_active: isActive } = license;
   if (isTrialAccount(account)) {
     if (hasReachedTrialLimit(account) || isActive === false || (daysLeft !== undefined && daysLeft < 0)) {
-      return "Masa uji sudah selesai";
+      return t("profile.license.trialEnded");
     }
     if (expiresAt) {
       const expiryDate = parseISO(expiresAt);
-      if (Number.isFinite(expiryDate.getTime())) return `Masa uji hingga ${formatDate(expiryDate)}`;
+      if (Number.isFinite(expiryDate.getTime())) {
+        return t("profile.license.trialUntil", { date: formatDate(expiryDate) });
+      }
     }
     return;
   }
 
   if (hasLicense && isActive && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 7) {
-    return daysLeft === 0 ? "Langganan berakhir hari ini" : `Langganan tersisa ${daysLeft} hari`;
+    return daysLeft === 0
+      ? t("profile.license.endsToday")
+      : t("profile.license.daysLeft", { count: daysLeft });
   }
 }
 
 function ProfilePage() {
+  const { t } = useTranslation();
   const session = useAuthStore((state) => state.session);
   const account = session?.account;
-  const licenseText = licenseLabel(account);
+  const licenseText = licenseLabel(t, account);
   const isCashier = isCashierEventLevel(account?.event_level);
   const isAdmin = isAdminAccount(account);
   const adminMode = isAdminMode(session);
@@ -155,8 +162,8 @@ function ProfilePage() {
       if (cashierMode) await queryClient.invalidateQueries();
     },
     meta: { toast: false },
-    onSuccess: () => toast.success("Cache berhasil dibersihkan."),
-    onError: (error) => toast.error(error.message || "Gagal membersihkan cache."),
+    onSuccess: () => toast.success(t("profile.clearCacheSuccess")),
+    onError: (error) => toast.error(error.message || t("profile.clearCacheError")),
   });
   const cashierBranch = getCashierBranch(session);
   const branches = getCashierBranches(account?.store);
@@ -193,7 +200,7 @@ function ProfilePage() {
     try {
       await logoutSession();
     } catch {
-      toast.error("Gagal mengakhiri sesi di server.");
+      toast.error(t("profile.logoutServerError"));
     }
     await navigate({ to: "/login", search: { redirect: "/" }, replace: true });
   }
@@ -208,13 +215,13 @@ function ProfilePage() {
       >
         <Eraser className="size-4 shrink-0" aria-hidden="true" />
         <span className="font-medium">
-          {clearCache.isPending ? "Membersihkan cache…" : "Clear Cache"}
+          {clearCache.isPending ? t("profile.clearingCache") : t("profile.clearCache")}
         </span>
       </button>
     </li>
   );
   return (
-    <PageLayout title="Profil" wide={!isCashier}>
+    <PageLayout title={t("profile.title")} wide={!isCashier}>
       <div
         className={cn(
           "grid items-start gap-4",
@@ -222,19 +229,19 @@ function ProfilePage() {
         )}
       >
         <section
-          aria-label="Profil pengguna"
+          aria-label={t("profile.userSectionAria")}
           className="bento-surface col-span-full overflow-hidden"
         >
           <div className="flex items-center gap-3 p-4 sm:p-5">
             <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
               <SkeletonImage
                 src={image}
-                alt="Foto profil"
+                alt={t("profile.photoAlt")}
                 className="size-full"
                 fallback={
                   <UserRound
                     className="size-7 text-muted-foreground"
-                    aria-label="Foto profil belum tersedia"
+                    aria-label={t("profile.photoUnavailableAria")}
                   />
                 }
               />
@@ -257,8 +264,8 @@ function ProfilePage() {
               variant="ghost"
               size="icon"
               className="shrink-0"
-              aria-label="Edit profil"
-              title="Edit profil"
+              aria-label={t("profile.editProfile")}
+              title={t("profile.editProfile")}
               asChild
             >
               <Link to="/profil/edit">
@@ -270,7 +277,7 @@ function ProfilePage() {
             <ProfileAction
               onClick={switchMode}
               icon={cashierBranch ? UserRound : Store}
-              label={cashierBranch ? "Buka Admin" : "Buka Kasir"}
+              label={cashierBranch ? t("profile.openAdmin") : t("profile.openCashier")}
               status={cashierBranch?.name}
             />
           )}
@@ -278,12 +285,12 @@ function ProfilePage() {
             <ProfileAction
               to="/sesi-kas"
               icon={Clock}
-              label="Shift"
+              label={t("profile.menu.shift")}
               status={
                 shiftActive ? (
-                  <StatusBadge tone="ready">Aktif</StatusBadge>
+                  <StatusBadge tone="ready">{t("common.active")}</StatusBadge>
                 ) : (
-                  "Belum dibuka"
+                  t("profile.shiftNotOpen")
                 )
               }
             />
@@ -297,14 +304,14 @@ function ProfilePage() {
             id="profile-account-heading"
             className="border-b px-4 py-3 text-sm font-semibold"
           >
-            {isCashier ? "Akun" : "Akun & Pengguna"}
+            {isCashier ? t("profile.accountHeading") : t("profile.accountUsersHeading")}
           </h2>
           <ul className="divide-y">
-            {visibleAccountMenus.map(({ label, icon: Icon, to }) => (
+            {visibleAccountMenus.map(({ labelKey, icon: Icon, to }) => (
               <li key={to}>
                 <Link to={to} className={menuRowClass}>
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="flex-1 font-medium">{label}</span>
+                  <span className="flex-1 font-medium">{t(labelKey)}</span>
                   <ChevronRight
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
@@ -327,32 +334,32 @@ function ProfilePage() {
               id="profile-settings-heading"
               className="border-b px-4 py-3 text-sm font-semibold"
             >
-              Pengaturan Toko
+              {t("profile.storeSettingsHeading")}
             </h2>
             <ul className="divide-y">
               {(
                 [
-                  { label: "Toko", icon: Store, to: "/store" },
+                  { labelKey: "profile.menu.store", icon: Store, to: "/store" },
                   {
-                    label: "Pembayaran & Biaya",
+                    labelKey: "profile.menu.paymentAndFees",
                     icon: CreditCard,
                     to: "/settings/pembayaran",
                   },
-                  { label: "PPN", icon: Percent, to: "/settings/ppn" },
-                  { label: "Shift", icon: Clock, to: "/settings/shift" },
+                  { labelKey: "profile.menu.tax", icon: Percent, to: "/settings/ppn" },
+                  { labelKey: "profile.menu.shift", icon: Clock, to: "/settings/shift" },
                   {
-                    label: "Riwayat shift",
+                    labelKey: "profile.menu.shiftHistory",
                     icon: RotateCcwClock,
                     to: "/sesi-kas",
                   },
                 ] as const
               )
                 .filter(({ to }) => to !== "/sesi-kas" || usesShift)
-                .map(({ label, icon: Icon, to }) => (
+                .map(({ labelKey, icon: Icon, to }) => (
                   <li key={to}>
                     <Link to={to} className={menuRowClass}>
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="flex-1 font-medium">{label}</span>
+                      <span className="flex-1 font-medium">{t(labelKey)}</span>
                       <ChevronRight
                         className="size-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
@@ -385,21 +392,21 @@ function ProfilePage() {
           )}
         >
           <LogOut className="size-4 shrink-0" aria-hidden="true" />
-          <span className="font-medium">Logout</span>
+          <span className="font-medium">{t("profile.logout")}</span>
         </button>
       </div>
       <Drawer open={chooseBranch} onOpenChange={setChooseBranch}>
         <DrawerContent aria-describedby={undefined}>
           <DrawerHeader>
-            <DrawerTitle>Pilih cabang kasir</DrawerTitle>
+            <DrawerTitle>{t("profile.chooseCashierBranchTitle")}</DrawerTitle>
           </DrawerHeader>
           <DrawerBody className="space-y-2">
             <label htmlFor={branchInputId} className="font-medium">
-              Cabang
+              {t("branch.label")}
             </label>
             <SelectCombobox
               id={branchInputId}
-              placeholder="Pilih cabang"
+              placeholder={t("branch.placeholder")}
               disabled={!branches.length}
               options={branches.map(({ id, name }) => ({
                 value: id,
@@ -410,7 +417,7 @@ function ProfilePage() {
             />
             {!branches.length && (
               <p className="text-muted-foreground">
-                Belum ada cabang yang tersedia.
+                {t("profile.noBranchesAvailable")}
               </p>
             )}
           </DrawerBody>
@@ -418,7 +425,7 @@ function ProfilePage() {
             <div className="modal-actions">
               <DrawerClose asChild>
                 <Button type="button" variant="outline">
-                  Batal
+                  {t("common.cancel")}
                 </Button>
               </DrawerClose>
               <Button
@@ -426,7 +433,7 @@ function ProfilePage() {
                 disabled={!branches.some(({ id }) => id === branchId)}
                 onClick={openCashier}
               >
-                Buka Kasir
+                {t("profile.openCashier")}
               </Button>
             </div>
           </DrawerFooter>
@@ -435,10 +442,9 @@ function ProfilePage() {
       <Dialog open={confirmLogout} onOpenChange={setConfirmLogout}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Shift masih aktif</DialogTitle>
+            <DialogTitle>{t("profile.activeShiftDialog.title")}</DialogTitle>
             <DialogDescription>
-              Tutup buku jika Anda selesai bekerja. Jika keluar sekarang, shift
-              tetap aktif saat Anda keluar.
+              {t("profile.activeShiftDialog.description")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="grid-cols-1!">
@@ -447,7 +453,7 @@ function ProfilePage() {
               variant="outline"
               onClick={() => void logout()}
             >
-              Keluar tanpa menutup shift
+              {t("profile.activeShiftDialog.logoutWithoutClosing")}
             </Button>
             <Button asChild>
               <Link
@@ -455,7 +461,7 @@ function ProfilePage() {
                 search={{ close: true }}
                 onClick={() => setConfirmLogout(false)}
               >
-                Tutup buku
+                {t("profile.activeShiftDialog.closeShift")}
               </Link>
             </Button>
           </DialogFooter>

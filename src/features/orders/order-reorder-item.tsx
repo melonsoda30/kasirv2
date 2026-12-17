@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Reorder, useDragControls } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -18,6 +19,7 @@ export function OrderReorderItem({
   moveUp?: () => void;
   moveDown?: () => void;
 }) {
+  const { t } = useTranslation();
   const controls = useDragControls();
   return (
     <Reorder.Item
@@ -37,7 +39,7 @@ export function OrderReorderItem({
         variant="ghost"
         size="icon-sm"
         disabled={disabled || !moveUp}
-        aria-label={`Naikkan ${label}`}
+        aria-label={t("common.productReorder.moveUpAria", { label })}
         onClick={moveUp}
       >
         <ArrowUp aria-hidden="true" />
@@ -47,7 +49,7 @@ export function OrderReorderItem({
         variant="ghost"
         size="icon-sm"
         disabled={disabled || !moveDown}
-        aria-label={`Turunkan ${label}`}
+        aria-label={t("common.productReorder.moveDownAria", { label })}
         onClick={moveDown}
       >
         <ArrowDown aria-hidden="true" />

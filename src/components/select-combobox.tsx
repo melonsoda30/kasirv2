@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { ComponentProps } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
 import {
   Combobox, ComboboxInput, ComboboxContent, ComboboxEmpty, ComboboxList, ComboboxItem, ComboboxTrigger,
@@ -24,7 +25,9 @@ export type SelectComboboxProps = Omit<ComponentProps<typeof ComboboxInput>,
 
 /** A single select with optional search. Supports plain strings or separate labels and IDs. */
 export function SelectCombobox({ options, value, onChange, disabled = false, invalid,
-  searchable = true, triggerLabel, emptyMessage = 'Tidak ditemukan.', ...inputProps }: SelectComboboxProps) {
+  searchable = true, triggerLabel, emptyMessage, ...inputProps }: SelectComboboxProps) {
+  const { t } = useTranslation()
+  const resolvedEmptyMessage = emptyMessage ?? t('common.notFound')
   const items = useMemo(() => options.map((option) => typeof option === 'string' ? { value: option, label: option } : option), [options])
   const byValue = new Map(items.map((item) => [item.value, item]))
   return (
@@ -53,7 +56,7 @@ export function SelectCombobox({ options, value, onChange, disabled = false, inv
         </ComboboxTrigger>
       )}
       <ComboboxContent>
-        <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
+        <ComboboxEmpty>{resolvedEmptyMessage}</ComboboxEmpty>
         <ComboboxList>{(item: { value: string; label: string; disabled?: boolean }) => (
           <ComboboxItem key={item.value} value={item} disabled={item.disabled}>
             {item.label}

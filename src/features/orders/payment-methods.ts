@@ -3,6 +3,7 @@ import { z } from "zod";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { paymentImageUrl } from "@/features/settings/store-settings-query";
 import { isEmptyListResponse, request } from "@/lib/api";
+import i18n from "@/lib/i18n";
 import type { PaymentReceipt } from "./payment-details";
 
 const paymentRecord = z.object({
@@ -57,10 +58,10 @@ export async function fetchPaymentMethods(
   });
   if (isEmptyListResponse(response)) return { payments: [] };
   if (response?.status !== "success")
-    throw new Error(response?.msg || "Gagal memuat metode pembayaran.");
+    throw new Error(response?.msg || i18n.t("cashier.payment.loadMethodsError"));
   const parsed = paymentSettings.safeParse(response.data);
   if (!parsed.success)
-    throw new Error("Format metode pembayaran dari server tidak valid.");
+    throw new Error(i18n.t("cashier.payment.invalidMethodsFormatError"));
 
   const { ppn } = parsed.data;
   const ppnRate = ppn && (ppn.is_active ? ppn.value : 0);

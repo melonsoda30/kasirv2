@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { PageLayout } from "@/components/page-layout";
@@ -23,6 +24,7 @@ function EditProfilePage() {
 }
 
 function EditProfileForm({ account }: { account: Account }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [initialValues] = useState(() => ({
     username: account.account_username || "",
@@ -48,7 +50,7 @@ function EditProfileForm({ account }: { account: Account }) {
     event.preventDefault();
     if (busy || upload.busy || upload.error || (!image && !changedFields.length)) return;
     if (!values.username.trim() || !values.fullname.trim()) {
-      toast.error("Username dan nama lengkap wajib diisi.");
+      toast.error(t("profile.edit.requiredError"));
       return;
     }
     setBusy(true);
@@ -68,12 +70,12 @@ function EditProfileForm({ account }: { account: Account }) {
         ...(profile.img !== undefined && { account_img: profile.img }),
         ...(image && { account_img_version: Date.now() }),
       });
-      toast.success(message || "Profil diperbarui.");
+      toast.success(message || t("profile.edit.saveSuccess"));
       await navigate({ to: "/profil" });
     } catch (cause) {
-      let message = cause instanceof Error ? cause.message : "Gagal menyimpan profil.";
+      let message = cause instanceof Error ? cause.message : t("profile.edit.saveError");
       if (isAxiosError<{ msg?: string }>(cause)) {
-        message = cause.response?.data?.msg || "Gagal menyimpan profil. Silakan coba lagi.";
+        message = cause.response?.data?.msg || t("profile.edit.saveErrorRetry");
       }
       toast.error(message);
     } finally {
@@ -84,28 +86,28 @@ function EditProfileForm({ account }: { account: Account }) {
   const fields = [
     {
       key: "username",
-      label: "Username",
+      label: t("profile.edit.username"),
       type: "text",
       autoComplete: "username",
       required: true,
     },
     {
       key: "fullname",
-      label: "Nama lengkap",
+      label: t("profile.edit.fullname"),
       type: "text",
       autoComplete: "name",
       required: true,
     },
     {
       key: "email",
-      label: "Email",
+      label: t("profile.edit.email"),
       type: "email",
       autoComplete: "email",
       required: false,
     },
     {
       key: "phone",
-      label: "Nomor handphone",
+      label: t("profile.edit.phone"),
       type: "tel",
       autoComplete: "tel",
       required: false,
@@ -113,18 +115,18 @@ function EditProfileForm({ account }: { account: Account }) {
   ] as const;
 
   return (
-    <PageLayout title="Edit Profil" prevLink="/profil">
+    <PageLayout title={t("profile.edit.title")} prevLink="/profil">
       <form onSubmit={submit} className="bento-surface p-4 sm:p-5" aria-busy={busy}>
         <fieldset disabled={busy} className="min-w-0 space-y-5">
           <ImageInput
             id="profile-image"
-            label="Foto profil"
+            label={t("profile.photoAlt")}
             value={photo}
             onChange={(next) => setPhoto(next || savedPhoto)}
             onFileChange={setImage}
             onStatusChange={setUpload}
             removable={!!image}
-            removeLabel="Batalkan foto baru"
+            removeLabel={t("profile.edit.cancelNewPhoto")}
           />
           {fields.map(({ key, label, type, autoComplete, required }) => (
             <div key={key} className="space-y-2">
@@ -150,7 +152,7 @@ function EditProfileForm({ account }: { account: Account }) {
           ))}
           <div className="space-y-2">
             <label htmlFor="profile-address" className="text-sm font-medium">
-              Alamat
+              {t("profile.edit.address")}
             </label>
             <Textarea
               id="profile-address"
@@ -173,7 +175,7 @@ function EditProfileForm({ account }: { account: Account }) {
             disabled={upload.busy || !!upload.error || (!image && !changedFields.length)}
             className="w-full"
           >
-            Simpan
+            {t("common.save")}
           </Button>
         </fieldset>
       </form>

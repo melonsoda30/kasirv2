@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { ImageInput, type UploadStatus } from "@/components/image-input";
@@ -15,7 +16,12 @@ export function AddPaymentMethod({ payment, update }: {
   payment: StoreSettings["payment"];
   update: SaveStoreSettings;
 }) {
+  const { t } = useTranslation();
   const id = useId();
+  const localizedPaymentTypes = paymentTypes.map((item) => ({
+    value: item.value,
+    label: t(`settings.payment.types.${item.value}`),
+  }));
   const [open, setOpen] = useState(false);
   const draftCodes = useRef({ suffix: "", cash: "cash" });
   const [name, setName] = useState("");
@@ -52,17 +58,17 @@ export function AddPaymentMethod({ payment, update }: {
     event.preventDefault();
     if (pending || (type === "qris" && (upload.busy || upload.error))) return;
     if (!title || !paymentTypes.some(({ value }) => value === type)) {
-      setError("Isi nama dan pilih jenis metode pembayaran.");
+      setError(t("settings.payment.add.requiredNameAndType"));
       return;
     }
     const amount = Number(fee);
     if (hasFee && (!fee.trim() || !Number.isFinite(amount) || amount < 0 || !feeTypes.some(({ value }) => value === feeType))) {
-      setError("Pilih jenis biaya dan isi nilai biaya yang valid.");
+      setError(t("settings.payment.add.invalidFee"));
       return;
     }
     const feeBearer = new FormData(event.currentTarget).get("fee_bearer");
     if (hasFee && !isPaymentFeeBearer(feeBearer)) {
-      setError("Pilih penanggung biaya.");
+      setError(t("settings.payment.selectFeeBearerError"));
       return;
     }
 
@@ -74,12 +80,12 @@ export function AddPaymentMethod({ payment, update }: {
     try {
       await update((current) => {
         if (current.payment.some((entry) => entry.code.toLowerCase() === code)) {
-          throw new Error("Metode ini sudah tersedia. Buka ulang form sebelum menambah metode lain.");
+          throw new Error(t("settings.payment.add.duplicateCodeError"));
         }
         const normalizedTitle = title.toLowerCase().replace(/\s+/g, "_");
         if (hasFee && current.payment.some((entry) => entry.type === type &&
           entry.title.trim().toLowerCase().replace(/\s+/g, "_") === normalizedTitle)) {
-          throw new Error("Nama ini sudah dipakai untuk jenis metode tersebut. Gunakan nama lain.");
+          throw new Error(t("settings.payment.add.duplicateNameError"));
         }
         return {
           payment: [...current.payment, {
@@ -95,10 +101,10 @@ export function AddPaymentMethod({ payment, update }: {
           }],
         };
       }, qrisUpload);
-      toast.success("Metode pembayaran ditambahkan.");
+      toast.success(t("settings.payment.add.success"));
       setOpen(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Gagal menambah metode pembayaran.");
+      setError(cause instanceof Error ? cause.message : t("settings.payment.add.error"));
     } finally {
       setPending(false);
     }
@@ -107,32 +113,32 @@ export function AddPaymentMethod({ payment, update }: {
   return (
     <Drawer open={open} dismissible={!pending} onOpenChange={changeOpen}>
       <DrawerTrigger asChild>
-        <Button type="button" size="icon" className="size-9" aria-label="Tambah metode pembayaran" title="Tambah metode pembayaran">
+        <Button type="button" size="icon" className="size-9" aria-label={t("settings.payment.add.title")} title={t("settings.payment.add.title")}>
           <Plus aria-hidden="true" />
         </Button>
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Tambah metode pembayaran</DrawerTitle>
-          <DrawerDescription>Metode ini akan tersedia untuk kasir.</DrawerDescription>
+          <DrawerTitle>{t("settings.payment.add.title")}</DrawerTitle>
+          <DrawerDescription>{t("settings.payment.add.description")}</DrawerDescription>
         </DrawerHeader>
         {open && (
           <form id={id} onSubmit={submit} className="modal-body space-y-4">
             <fieldset disabled={pending} className="min-w-0 space-y-4">
               <label className="grid gap-2 text-sm">
-                Nama metode
+                {t("settings.payment.methodNameLabel")}
                 <Input name="title" value={name} onChange={(event) => setName(event.target.value)} required />
               </label>
               <div className="grid gap-2 text-sm">
-                <label htmlFor={`${id}-type`}>Jenis metode</label>
-                <SelectCombobox id={`${id}-type`} options={paymentTypes} value={type} onChange={setType}
-                  placeholder="Pilih jenis metode" searchable={false} disabled={pending} />
+                <label htmlFor={`${id}-type`}>{t("settings.payment.methodTypeLabel")}</label>
+                <SelectCombobox id={`${id}-type`} options={localizedPaymentTypes} value={type} onChange={setType}
+                  placeholder={t("settings.payment.methodTypePlaceholder")} searchable={false} disabled={pending} />
               </div>
               {hasFee && (
                 <PaymentFeeFields feeType={feeType} fee={fee} changeFeeType={setFeeType} changeFee={setFee} disabled={pending} />
               )}
               {type === "qris" && (
-                <ImageInput id={`${id}-qris`} label="Gambar QRIS" value={image}
+                <ImageInput id={`${id}-qris`} label={t("settings.payment.qrisImageLabel")} value={image}
                   onChange={setImage} onFileChange={setFile} onStatusChange={setUpload} />
               )}
             </fieldset>
@@ -140,8 +146,8 @@ export function AddPaymentMethod({ payment, update }: {
           </form>
         )}
         <DrawerFooter actions>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Batal</Button>
-          <Button type="submit" form={id} loading={pending} disabled={type === "qris" && (upload.busy || !!upload.error)}>Simpan</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>{t("common.cancel")}</Button>
+          <Button type="submit" form={id} loading={pending} disabled={type === "qris" && (upload.busy || !!upload.error)}>{t("common.save")}</Button>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Calculator, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -16,12 +17,8 @@ import {
 } from "@/components/ui/drawer";
 import { useEditableStoreSettings } from "./use-editable-store-settings";
 
-const options = [
-  { value: "active", label: "Aktif" },
-  { value: "inactive", label: "Nonaktif" },
-];
-
 export function HppSetting({ className }: { className?: string }) {
+  const { t } = useTranslation();
   const { settings, save, isPending, error, refetch, isFetching } =
     useEditableStoreSettings(true);
   const [open, setOpen] = useState(false);
@@ -29,8 +26,12 @@ export function HppSetting({ className }: { className?: string }) {
   const [saving, setSaving] = useState(false);
   const id = useId();
   const active = settings?.hpp_enabled ?? false;
-  const status = active ? "Aktif" : "Nonaktif";
+  const status = active ? t("common.active") : t("common.inactive");
   const value = draft ?? (active ? "active" : "inactive");
+  const options = [
+    { value: "active", label: t("common.active") },
+    { value: "inactive", label: t("common.inactive") },
+  ];
 
   async function saveStatus() {
     if (!settings || !value || saving) return;
@@ -40,7 +41,7 @@ export function HppSetting({ className }: { className?: string }) {
       setOpen(false);
     } catch (cause) {
       toast.error(
-        cause instanceof Error ? cause.message : "Gagal menyimpan status HPP.",
+        cause instanceof Error ? cause.message : t("settings.hpp.saveError"),
       );
     } finally {
       setSaving(false);
@@ -59,7 +60,7 @@ export function HppSetting({ className }: { className?: string }) {
       <DrawerTrigger asChild>
         <button type="button" className={cn(className, "text-left")}>
           <Calculator className="size-4 shrink-0" aria-hidden="true" />
-          <span className="flex-1 font-medium">HPP</span>
+          <span className="flex-1 font-medium">{t("settings.hpp.title")}</span>
           {settings ? (
             <StatusBadge tone={active ? "ready" : "neutral"}>
               {status}
@@ -75,12 +76,12 @@ export function HppSetting({ className }: { className?: string }) {
       </DrawerTrigger>
       <DrawerContent aria-describedby={undefined}>
         <DrawerHeader>
-          <DrawerTitle>HPP</DrawerTitle>
+          <DrawerTitle>{t("settings.hpp.title")}</DrawerTitle>
         </DrawerHeader>
         <DrawerBody className="space-y-3">
           {isPending && (
             <p role="status" className="text-sm text-muted-foreground">
-              Memuat status HPP…
+              {t("settings.hpp.loading")}
             </p>
           )}
           {error && (
@@ -95,14 +96,14 @@ export function HppSetting({ className }: { className?: string }) {
                 loading={isFetching}
                 onClick={() => void refetch()}
               >
-                Coba lagi
+                {t("common.retry")}
               </Button>
             </div>
           )}
           {settings && (
             <div className="grid gap-2 text-sm">
               <label id={`${id}-label`} htmlFor={id}>
-                Status HPP
+                {t("settings.hpp.statusLabel")}
               </label>
               <SelectCombobox
                 id={id}
@@ -123,7 +124,7 @@ export function HppSetting({ className }: { className?: string }) {
             loading={saving}
             onClick={() => void saveStatus()}
           >
-            Simpan
+            {t("common.save")}
           </Button>
         </DrawerFooter>
       </DrawerContent>

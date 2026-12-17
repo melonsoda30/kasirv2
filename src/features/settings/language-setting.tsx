@@ -29,7 +29,7 @@ const options = SUPPORTED_LANGUAGES.map(({ value, label }) => ({
 }));
 
 export function LanguageSetting({ className }: { className?: string }) {
-  useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -51,7 +51,7 @@ export function LanguageSetting({ className }: { className?: string }) {
       setOpen(false);
     } catch (cause) {
       toast.error(
-        cause instanceof Error ? cause.message : "Gagal menyimpan bahasa.",
+        cause instanceof Error ? cause.message : t("settings.language.saveError"),
       );
     } finally {
       setSaving(false);
@@ -70,7 +70,7 @@ export function LanguageSetting({ className }: { className?: string }) {
       <DrawerTrigger asChild>
         <button type="button" className={cn(className, "text-left")}>
           <Languages className="size-4 shrink-0" aria-hidden="true" />
-          <span className="flex-1 font-medium">Bahasa</span>
+          <span className="flex-1 font-medium">{t("settings.language.title")}</span>
           <StatusBadge tone="neutral">{activeLabel}</StatusBadge>
           <ChevronRight
             className="size-4 shrink-0 text-muted-foreground"
@@ -80,12 +80,12 @@ export function LanguageSetting({ className }: { className?: string }) {
       </DrawerTrigger>
       <DrawerContent aria-describedby={undefined}>
         <DrawerHeader>
-          <DrawerTitle>Bahasa</DrawerTitle>
+          <DrawerTitle>{t("settings.language.title")}</DrawerTitle>
         </DrawerHeader>
         <DrawerBody className="space-y-3">
           <div className="grid gap-2 text-sm">
             <label id={`${id}-label`} htmlFor={id}>
-              Pilih bahasa
+              {t("settings.language.selectLabel")}
             </label>
             <SelectCombobox
               id={id}
@@ -105,7 +105,7 @@ export function LanguageSetting({ className }: { className?: string }) {
             loading={saving}
             onClick={() => void saveLanguage()}
           >
-            Simpan
+            {t("common.save")}
           </Button>
         </DrawerFooter>
       </DrawerContent>

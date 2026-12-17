@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Pencil, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkeletonImage } from "@/components/ui/skeleton-image";
@@ -10,6 +11,7 @@ import { UserStatusDialog } from "./user-status-dialog";
 import { canManageUsers, hasActiveUserLicense, useCashierStatus, userDisplayName, type UserRecord } from "./users-api";
 
 export function UserDetailPage({ user }: { user: UserRecord }) {
+  const { t } = useTranslation();
   const account = useAuthStore((state) => state.session?.account);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const licenseActive = hasActiveUserLicense(user);
@@ -32,30 +34,30 @@ export function UserDetailPage({ user }: { user: UserRecord }) {
         )
       : undefined;
   const branchName =
-    user.user_branch_id === "all" ? "Semua cabang" : branch?.name;
+    user.user_branch_id === "all" ? t("users.allBranches") : branch?.name;
   const details = [
-    ["Toko", user.user_store_name || user.user_store_id],
-    ["Cabang", branchName],
-    ["Posisi", user.user_level || (user.is_cashier ? "Kasir" : "")],
-    ["ID pengguna", user.user_id],
-    ["Username", user.user_username],
-    ["Email", user.user_email],
-    ["No. HP", user.user_phone],
-    ["Alamat", user.user_address],
+    [t("users.detail.store"), user.user_store_name || user.user_store_id],
+    [t("users.detail.branch"), branchName],
+    [t("users.detail.position"), user.user_level || (user.is_cashier ? t("users.cashierRole") : "")],
+    [t("users.detail.userId"), user.user_id],
+    [t("users.detail.username"), user.user_username],
+    [t("users.detail.email"), user.user_email],
+    [t("users.detail.phone"), user.user_phone],
+    [t("users.detail.address"), user.user_address],
   ];
   return (
     <SalesPage
       userScope={{ id: user.user_id, branchId: user.user_branch_id }}
       userCard={
         <section
-          aria-label="Profil pengguna"
+          aria-label={t("profile.userSectionAria")}
           className="rounded-lg border bg-background p-4"
         >
           <div className="flex items-center gap-3">
             <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
               <SkeletonImage
                 src={image}
-                alt={`Foto ${name}`}
+                alt={t("users.photoAlt", { name })}
                 className="size-full"
                 fallback={
                   <UserRound
@@ -68,7 +70,7 @@ export function UserDetailPage({ user }: { user: UserRecord }) {
             <div className="min-w-0 flex-1">
               <h2 className="break-words font-semibold">{name}</h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                {user.user_status === "active" ? "Aktif" : "Nonaktif"}
+                {user.user_status === "active" ? t("common.active") : t("common.inactive")}
               </p>
             </div>
             {canManageUsers(account) && (canEditUser || canChangeStatus) && (
@@ -79,8 +81,8 @@ export function UserDetailPage({ user }: { user: UserRecord }) {
                       type="button"
                       variant="outline"
                       size="icon"
-                      aria-label="Edit pengguna"
-                      title="Edit pengguna"
+                      aria-label={t("users.editTitle")}
+                      title={t("users.editTitle")}
                     >
                       <Pencil aria-hidden="true" />
                     </Button>

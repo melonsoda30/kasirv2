@@ -1,4 +1,5 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { SettingCard } from "@/features/settings/setting-card";
 import { StoreSettingsPage } from "@/features/settings/store-settings-page";
@@ -6,13 +7,14 @@ import { StoreSettingsPage } from "@/features/settings/store-settings-page";
 export const Route = createFileRoute("/settings_/ppn")({ component: PpnSettingsPage });
 
 function PpnSettingsPage() {
+  const { t } = useTranslation();
   return (
-    <StoreSettingsPage title="PPN">
+    <StoreSettingsPage title={t("settings.tax.title")}>
       {(data, update) => (
         <SettingCard
-          title="PPN"
+          title={t("settings.tax.title")}
           active={data.ppn.is_active}
-          summary={`Tarif ${data.ppn.value.toLocaleString("id-ID")}%`}
+          summary={t("settings.tax.rateSummary", { rate: data.ppn.value.toLocaleString("id-ID") })}
           onSave={(active, values) => update((current) => ({
             ppn: {
               ...current.ppn,
@@ -22,7 +24,7 @@ function PpnSettingsPage() {
           }))}
         >
           <label className="grid gap-2 text-sm">
-            Tarif PPN (%)
+            {t("settings.tax.rateLabel")}
             <Input type="number" min={0} max={100} step="any" name="value" defaultValue={data.ppn.value} required />
           </label>
         </SettingCard>

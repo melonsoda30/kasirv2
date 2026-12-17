@@ -1,4 +1,5 @@
-﻿import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronRight } from "lucide-react";
 import type { ReactElement } from "react";
 import { toast } from "sonner";
@@ -40,12 +41,13 @@ export function SettingCard({
   saveDisabled?: boolean;
   onClose?: () => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const formId = useId();
   const [pendingAction, setPendingAction] = useState<"toggle" | "save" | null>(null);
   const pending = pendingAction !== null;
   const showEditor = (active || editOnActivate || editWhenInactive) && !!children;
-  const saveLabel = active || editWhenInactive ? "Simpan" : "Aktifkan";
+  const saveLabel = active || editWhenInactive ? t("common.save") : t("common.activate");
 
   async function persist(nextActive: boolean, values?: FormData) {
     if (pending) return;
@@ -55,7 +57,7 @@ export function SettingCard({
       setOpen(false);
       onClose?.();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan pengaturan.");
+      toast.error(error instanceof Error ? error.message : t("settings.saveError"));
     } finally {
       setPendingAction(null);
     }
@@ -91,7 +93,7 @@ export function SettingCard({
                 {active && summary && <span className="mt-1 block text-muted-foreground">{summary}</span>}
               </span>
               <span className={cn(active ? "font-medium text-accent-foreground" : "text-muted-foreground")}>
-                {active ? "Aktif" : "Nonaktif"}
+                {active ? t("common.active") : t("common.inactive")}
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
@@ -117,7 +119,7 @@ export function SettingCard({
                 loading={pendingAction === "toggle"}
                 onClick={() => void persist(!active)}
               >
-                {active ? "Nonaktifkan" : "Aktifkan"}
+                {active ? t("common.deactivate") : t("common.activate")}
               </Button>}
               <Button type="submit" form={formId} disabled={pending || saveDisabled} loading={pendingAction === "save"}>
                 {saveLabel}
@@ -128,7 +130,7 @@ export function SettingCard({
         {!showEditor && (
           <DrawerFooter>
             <Button type="button" loading={pending} onClick={() => void persist(!active)}>
-              {active ? "Nonaktifkan" : "Aktifkan"}
+              {active ? t("common.deactivate") : t("common.activate")}
             </Button>
           </DrawerFooter>
         )}

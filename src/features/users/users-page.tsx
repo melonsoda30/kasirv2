@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   Plus,
@@ -54,15 +55,16 @@ function UserFilterDrawer({
   filters: UserFilters;
   onSave: (value: UserFilters) => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
   const fields = [
     {
       key: "status",
-      label: "Status",
+      label: t("users.filter.status"),
       options: [
-        { value: "active", label: "Aktif" },
-        { value: "noactive", label: "Nonaktif" },
+        { value: "active", label: t("common.active") },
+        { value: "noactive", label: t("common.inactive") },
       ],
     },
   ] as const;
@@ -82,8 +84,8 @@ function UserFilterDrawer({
           className="relative size-12"
           aria-label={
             hasFilters(filters)
-              ? "Filter pengguna, filter aktif"
-              : "Filter pengguna"
+              ? t("users.filter.activeAria")
+              : t("users.filter.aria")
           }
         >
           <SlidersHorizontal aria-hidden="true" />
@@ -94,14 +96,14 @@ function UserFilterDrawer({
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Filter pengguna</DrawerTitle>
+          <DrawerTitle>{t("users.filter.title")}</DrawerTitle>
         </DrawerHeader>
         <DrawerBody className="space-y-5">
           {fields.map(({ key, label, options }) => (
             <fieldset key={key} className="min-w-0 space-y-2">
               <legend className="mb-2 text-sm font-medium">{label}</legend>
               <div className="flex flex-wrap gap-2">
-                {[{ value: "all", label: "Semua" }, ...options].map(
+                {[{ value: "all", label: t("common.all") }, ...options].map(
                   (option) => (
                     <Button
                       key={option.value}
@@ -135,7 +137,7 @@ function UserFilterDrawer({
                 variant="outline"
                 onClick={() => setDraft({ ...defaultFilters })}
               >
-                Reset filter
+                {t("users.filter.reset")}
               </Button>
             )}
             <Button
@@ -145,7 +147,7 @@ function UserFilterDrawer({
                 setOpen(false);
               }}
             >
-              Simpan
+              {t("common.save")}
             </Button>
           </div>
         </DrawerFooter>
@@ -155,6 +157,7 @@ function UserFilterDrawer({
 }
 
 function UserCard({ user }: { user: UserRecord }) {
+  const { t } = useTranslation();
   const image = user.user_foto
     ? new URL(user.user_foto, `${API_BASE_URL.replace(/\/$/, "")}/`).href
     : "";
@@ -163,7 +166,7 @@ function UserCard({ user }: { user: UserRecord }) {
       <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
         <SkeletonImage
           src={image}
-          alt={`Foto ${userDisplayName(user)}`}
+          alt={t("users.photoAlt", { name: userDisplayName(user) })}
           loading="lazy"
           className="size-full"
           fallback={
@@ -183,17 +186,17 @@ function UserCard({ user }: { user: UserRecord }) {
             tone={user.user_status === "active" ? "ready" : "neutral"}
             className="shrink-0"
           >
-            {user.user_status === "active" ? "Aktif" : "Nonaktif"}
+            {user.user_status === "active" ? t("common.active") : t("common.inactive")}
           </StatusBadge>
         </div>
         <p className="mt-2 break-words text-xs text-muted-foreground">
           {user.user_store_name ||
             user.user_store_id ||
-            "Belum ditetapkan ke toko"}
+            t("users.unassignedStore")}
         </p>
         {user.is_cashier && (
           <span className="mt-2 inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium">
-            Kasir
+            {t("users.cashierRole")}
           </span>
         )}
       </div>
@@ -202,6 +205,7 @@ function UserCard({ user }: { user: UserRecord }) {
 }
 
 export function UsersPage() {
+  const { t } = useTranslation();
   const usersQuery = useUsers();
   const branchId = useAuthStore((state) =>
     getBranchFilterId(getAdminBranch(state.session)?.id),
@@ -256,12 +260,12 @@ export function UsersPage() {
           <div className="overflow-hidden" inert={!showTitle}>
             <div className="page-gutter flex h-12 items-center gap-2">
               <Button asChild type="button" variant="ghost" size="icon">
-                <Link to="/profil" aria-label="Kembali ke profil">
+                <Link to="/profil" aria-label={t("users.backToProfile")}>
                   <ArrowLeft aria-hidden="true" />
                 </Link>
               </Button>
               <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
-                Pengguna {usersQuery.isSuccess && `(${users.length})`}
+                {t("users.title")} {usersQuery.isSuccess && `(${users.length})`}
               </h1>
               <div className="min-w-0 max-w-[45%] empty:hidden">
                 <AdminBranchSwitcher />
@@ -272,21 +276,21 @@ export function UsersPage() {
         <div className="page-gutter flex gap-2 py-3">
           <Input
             type="search"
-            aria-label="Cari pengguna"
-            placeholder="Cari nama, username, atau ID..."
+            aria-label={t("users.searchAria")}
+            placeholder={t("users.searchPlaceholder")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
           <UserFilterDrawer filters={filters} onSave={setFilters} />
           {canManage && isTrial && (
-            <Button type="button" size="icon" className="size-12" aria-label="Tambah pengguna" title="Tambah pengguna"
+            <Button type="button" size="icon" className="size-12" aria-label={t("users.addTitle")} title={t("users.addTitle")}
               onClick={() => setTrialDialogOpen(true)}>
               <Plus aria-hidden="true" />
             </Button>
           )}
           {canManage && !isTrial && (
             <Button asChild size="icon" className="size-12">
-              <Link to="/users/tambah" aria-label="Tambah pengguna" title="Tambah pengguna">
+              <Link to="/users/tambah" aria-label={t("users.addTitle")} title={t("users.addTitle")}>
                 <Plus aria-hidden="true" />
               </Link>
             </Button>
@@ -298,20 +302,20 @@ export function UsersPage() {
         className="page-gutter min-w-0 flex-1 pt-[calc(121px+env(safe-area-inset-top)+1rem)] pb-6"
       >
         {usersQuery.isPending && (
-          <SkeletonGroup label="Memuat daftar pengguna">
+          <SkeletonGroup label={t("users.loadingList")}>
             <SkeletonRows rows={4} media="avatar" className="gap-3" />
           </SkeletonGroup>
         )}
         {!usersQuery.isPending && usersQuery.isError && (
           <div className="space-y-3">
-            <p role="alert">Gagal memuat daftar pengguna.</p>
+            <p role="alert">{t("users.loadListError")}</p>
             <Button
               type="button"
               variant="outline"
               loading={usersQuery.isFetching}
               onClick={() => void usersQuery.refetch()}
             >
-              Coba lagi
+              {t("common.retry")}
             </Button>
           </div>
         )}
@@ -323,7 +327,7 @@ export function UsersPage() {
                   to="/users/$userId"
                   params={{ userId: user.user_id }}
                   className="block rounded-2xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label={`Detail ${userDisplayName(user)}`}
+                  aria-label={t("users.detailAria", { name: userDisplayName(user) })}
                 >
                   <UserCard user={user} />
                 </Link>
@@ -338,7 +342,7 @@ export function UsersPage() {
               aria-hidden="true"
             />
             <p className="text-sm text-muted-foreground">
-              Pengguna tidak ditemukan. Coba pencarian atau filter lain.
+              {t("users.emptySearch")}
             </p>
             <Button
               type="button"
@@ -348,7 +352,7 @@ export function UsersPage() {
                 setFilters({ ...defaultFilters });
               }}
             >
-              Reset pencarian
+              {t("users.resetSearch")}
             </Button>
           </div>
         )}

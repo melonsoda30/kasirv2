@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Package } from "lucide-react";
 import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,14 @@ function StockImage({ src }: { src: string }) {
 }
 
 function StockQuantity({ quantity }: { quantity: number }) {
-  if (quantity <= 0) return <StatusBadge tone="danger">Habis · Stok: {quantity}</StatusBadge>;
-  if (isLowStockQuantity(quantity)) return <StatusBadge tone="warning">Hampir habis · Stok: {quantity}</StatusBadge>;
-  return <span className="block text-sm text-muted-foreground">Stok: {quantity}</span>;
+  const { t } = useTranslation();
+  if (quantity <= 0) return <StatusBadge tone="danger">{t("stock.outOfStock", { quantity })}</StatusBadge>;
+  if (isLowStockQuantity(quantity)) return <StatusBadge tone="warning">{t("stock.lowStock", { quantity })}</StatusBadge>;
+  return <span className="block text-sm text-muted-foreground">{t("stock.quantityLabel", { quantity })}</span>;
 }
 
 export function StockPage() {
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const accountId = useAuthStore((state) => state.session?.account.account_id);
   const branchId = useAuthStore((state) => getAdminBranch(state.session)?.id);
@@ -50,41 +53,41 @@ export function StockPage() {
 
   return (
     <PageLayout
-      title="Stok"
+      title={t("stock.title")}
       wide
       headerToolbar={
         <Input
           type="search"
-          aria-label="Cari produk berdasarkan nama atau SKU"
-          placeholder="Cari nama produk atau SKU..."
+          aria-label={t("stock.searchAria")}
+          placeholder={t("stock.searchPlaceholder")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       }
     >
       {stock.isPending && (
-        <SkeletonGroup label="Memuat stok produk">
+        <SkeletonGroup label={t("stock.loading")}>
           <SkeletonRows rows={6} media="thumbnail" className="gap-3 sm:grid-cols-2 lg:grid-cols-3" />
         </SkeletonGroup>
       )}
       {stock.isError && (
         <div className="space-y-2">
-          <p role="alert">Gagal memuat stok produk.</p>
+          <p role="alert">{t("stock.loadError")}</p>
           <Button
             type="button"
             variant="outline"
             loading={stock.isFetching}
             onClick={() => void stock.refetch()}
           >
-            Coba lagi
+            {t("common.retry")}
           </Button>
         </div>
       )}
       {stock.isSuccess && stock.data.length === 0 && (
-        <p>Belum ada data stok produk.</p>
+        <p>{t("stock.empty")}</p>
       )}
       {stock.isSuccess && stock.data.length > 0 && visibleStock.length === 0 && (
-        <p role="status" className="py-12 text-center text-sm text-muted-foreground">Produk tidak ditemukan.</p>
+        <p role="status" className="py-12 text-center text-sm text-muted-foreground">{t("stock.notFound")}</p>
       )}
       {visibleStock.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

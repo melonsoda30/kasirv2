@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { InputNominal } from "@/components/input-nominal";
 import { SelectCombobox } from "@/components/select-combobox";
@@ -26,14 +27,16 @@ export const Route = createFileRoute("/settings_/shift")({
 });
 
 function ShiftSettingsPage() {
+  const { t } = useTranslation();
   return (
-    <StoreSettingsPage title="Shift" allowEmptySettings>
+    <StoreSettingsPage title={t("settings.shift.title")} allowEmptySettings>
       {(settings, update) => <ShiftSettings settings={settings} update={update} />}
     </StoreSettingsPage>
   );
 }
 
 function ShiftSettings({ settings, update }: { settings: StoreSettings; update: SaveStoreSettings }) {
+  const { t } = useTranslation();
   const { shift, cash_tolerance } = settings;
   const workShifts = shift.filter((item) => item.code !== "none");
   const noShift = shift.find((item) => item.code === "none");
@@ -42,7 +45,7 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
   function saveShift(code: string, active: boolean, values?: FormData) {
     return update((current) => {
       if (!current.shift.some((entry) => entry.code === code)) {
-        throw new Error("Shift sudah tidak tersedia.");
+        throw new Error(t("settings.shift.unavailableError"));
       }
       const shift = current.shift.map(({ start_time, end_time, ...entry }) => {
         const selected = entry.code === code;
@@ -60,7 +63,7 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
         };
       });
       if (!shift.some((entry) => entry.is_active)) {
-        throw new Error("Minimal satu shift harus aktif.");
+        throw new Error(t("settings.shift.minOneActiveError"));
       }
       return { shift };
     });
@@ -71,20 +74,20 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
       <section className="bento-surface flex flex-col items-start gap-3 p-4">
         <div className="space-y-1">
           <h2 className="text-sm font-semibold">
-            {usesShifts ? "Mode Shift Aktif" : "Mode Shift Nonaktif"}
+            {usesShifts ? t("settings.shift.modeActiveTitle") : t("settings.shift.modeInactiveTitle")}
           </h2>
           {usesShifts && (
             <p className="text-sm text-muted-foreground">
-              Saat ini toko menggunakan mode shift. Jika beralih ke Tanpa Shift, kasir bisa menerima transaksi tanpa membuka shift.
+              {t("settings.shift.modeActiveDesc")}
             </p>
           )}
           {!usesShifts && workShifts.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              Saat ini toko menggunakan mode Tanpa Shift. Jika beralih ke Mode Shift, kasir harus membuka shift sebelum memulai transaksi.
+              {t("settings.shift.modeInactiveDesc")}
             </p>
           )}
           {!usesShifts && workShifts.length === 0 && (
-            <p className="text-sm text-muted-foreground">Belum ada jadwal shift.</p>
+            <p className="text-sm text-muted-foreground">{t("settings.shift.noSchedules")}</p>
           )}
         </div>
         {usesShifts && noShift && <NoShiftDrawer onSave={() => saveShift(noShift.code, true)} />}
@@ -98,7 +101,7 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
           title={item.title}
           active={item.is_active}
           editOnActivate
-          summary={shiftSchedule(item)}
+          summary={shiftSchedule(t, item)}
           onSave={(active, values) => saveShift(item.code, active, values)}
         >
           <ShiftScheduleFields shift={item} />
@@ -116,6 +119,7 @@ function ShiftSettings({ settings, update }: { settings: StoreSettings; update: 
 }
 
 function NoShiftDrawer({ onSave }: { onSave: () => Promise<void> }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -126,7 +130,7 @@ function NoShiftDrawer({ onSave }: { onSave: () => Promise<void> }) {
       await onSave();
       setOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal mengubah mode shift.");
+      toast.error(error instanceof Error ? error.message : t("settings.shift.modeChangeError"));
     } finally {
       setPending(false);
     }
@@ -140,19 +144,19 @@ function NoShiftDrawer({ onSave }: { onSave: () => Promise<void> }) {
       }}
     >
       <DrawerTrigger asChild>
-        <Button size="sm" variant="outline">Ganti ke Tanpa Shift</Button>
+        <Button size="sm" variant="outline">{t("settings.shift.switchToNoShift")}</Button>
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Ganti ke Tanpa Shift?</DrawerTitle>
-          <DrawerDescription>Semua shift kerja akan dinonaktifkan.</DrawerDescription>
+          <DrawerTitle>{t("settings.shift.switchToNoShiftTitle")}</DrawerTitle>
+          <DrawerDescription>{t("settings.shift.switchToNoShiftDesc")}</DrawerDescription>
         </DrawerHeader>
         <DrawerFooter actions>
           <DrawerClose asChild>
-            <Button type="button" variant="outline" disabled={pending}>Batal</Button>
+            <Button type="button" variant="outline" disabled={pending}>{t("common.cancel")}</Button>
           </DrawerClose>
           <Button type="button" loading={pending} onClick={() => void activate()}>
-            Ganti ke Tanpa Shift
+            {t("settings.shift.switchToNoShift")}
           </Button>
         </DrawerFooter>
       </DrawerContent>
@@ -167,14 +171,15 @@ function ActivateShiftDrawer({
   shifts: Shift[];
   onSave: (code: string, values: FormData) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const [code, setCode] = useState("");
   const selected = shifts.find((item) => item.code === code);
 
   return (
     <SettingCard
-      title="Shift Kerja"
-      trigger={<Button type="button" size="sm" variant="outline">Aktifkan Shift</Button>}
+      title={t("settings.shift.workShiftTitle")}
+      trigger={<Button type="button" size="sm" variant="outline">{t("settings.shift.activateShift")}</Button>}
       active={false}
       editOnActivate
       saveDisabled={!selected}
@@ -185,14 +190,14 @@ function ActivateShiftDrawer({
     >
       <div className="space-y-3">
         <div className="grid gap-2 text-sm">
-          <label id={`${id}-label`} htmlFor={id}>Jadwal shift</label>
+          <label id={`${id}-label`} htmlFor={id}>{t("settings.shift.scheduleLabel")}</label>
           <SelectCombobox
             id={id}
             aria-labelledby={`${id}-label`}
             options={shifts.map((item) => ({ value: item.code, label: item.title }))}
             value={code}
             onChange={setCode}
-            placeholder="Pilih shift"
+            placeholder={t("settings.shift.selectPlaceholder")}
             searchable={false}
           />
         </div>
@@ -203,10 +208,11 @@ function ActivateShiftDrawer({
 }
 
 function ShiftScheduleFields({ shift }: { shift: Shift }) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-2 gap-3">
       <label className="grid min-w-0 gap-2 text-sm">
-        Jam mulai
+        {t("settings.shift.startTime")}
         <Input
           type="time"
           name="start_time"
@@ -215,7 +221,7 @@ function ShiftScheduleFields({ shift }: { shift: Shift }) {
         />
       </label>
       <label className="grid min-w-0 gap-2 text-sm">
-        Jam selesai
+        {t("settings.shift.endTime")}
         <Input
           type="time"
           name="end_time"
@@ -227,10 +233,10 @@ function ShiftScheduleFields({ shift }: { shift: Shift }) {
   );
 }
 
-function shiftSchedule({ start_time, end_time }: Shift) {
-  if (!start_time && !end_time) return "Jam shift belum diatur";
+function shiftSchedule(t: (key: string) => string, { start_time, end_time }: Shift) {
+  if (!start_time && !end_time) return t("settings.shift.scheduleNotSet");
   const overnight = start_time && end_time && end_time < start_time;
-  const suffix = overnight ? " (lewat tengah malam)" : "";
+  const suffix = overnight ? ` (${t("settings.shift.overnight")})` : "";
   return `${start_time || "—"} – ${end_time || "—"}${suffix}`;
 }
 
@@ -241,6 +247,7 @@ function CashToleranceForm({
   amount: number;
   onSave: (value: number) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [nominal, setNominal] = useState(String(amount));
 
@@ -249,18 +256,18 @@ function CashToleranceForm({
     if (pending) return;
     const value = Number(nominal);
     if (!Number.isInteger(value) || value < 0 || value > 1_000_000) {
-      toast.error("Toleransi selisih harus antara Rp0 dan Rp1.000.000.");
+      toast.error(t("settings.shift.toleranceRangeError"));
       return;
     }
     setPending(true);
     try {
       await onSave(value);
-      toast.success("Toleransi selisih berhasil disimpan.");
+      toast.success(t("settings.shift.toleranceSaveSuccess"));
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Gagal menyimpan toleransi selisih.",
+          : t("settings.shift.toleranceSaveError"),
       );
     } finally {
       setPending(false);
@@ -273,7 +280,7 @@ function CashToleranceForm({
       className="bento-surface grid gap-3 p-4"
     >
       <label className="grid gap-2 text-sm">
-        <span className="font-semibold">Toleransi Selisih</span>
+        <span className="font-semibold">{t("settings.shift.toleranceLabel")}</span>
         <InputNominal
           value={nominal}
           onValueChange={setNominal}
@@ -281,7 +288,7 @@ function CashToleranceForm({
         />
       </label>
       <Button type="submit" className="justify-self-end" loading={pending}>
-        Simpan toleransi
+        {t("settings.shift.saveTolerance")}
       </Button>
     </form>
   );

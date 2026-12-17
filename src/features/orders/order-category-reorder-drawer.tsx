@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { ListTree } from "lucide-react";
 import { motion, Reorder } from "motion/react";
@@ -27,6 +28,7 @@ type DrawerProps =
     };
 
 export function OrderCategoryReorderDrawer(props: DrawerProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draftOrder, setDraftOrder] = useState<
     Category["category_id"][] | null
@@ -79,7 +81,7 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
     },
   });
   const error = isAxiosError<{ msg?: string }>(saveOrder.error)
-    ? saveOrder.error.response?.data?.msg || "Gagal menyimpan urutan kategori."
+    ? saveOrder.error.response?.data?.msg || t("cashier.categoryReorder.saveError")
     : saveOrder.error?.message;
   const disabled = !canReorder || !orderIsCurrent || saveOrder.isPending;
 
@@ -106,7 +108,7 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
           variant="outline"
           size="icon"
           className="shrink-0"
-          aria-label="Atur urutan kategori"
+          aria-label={t("cashier.categoryReorder.title")}
         >
           <ListTree aria-hidden="true" />
         </Button>
@@ -115,21 +117,21 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
         aria-describedby={undefined}
       >
         <DrawerHeader>
-          <DrawerTitle>Atur urutan kategori</DrawerTitle>
+          <DrawerTitle>{t("cashier.categoryReorder.title")}</DrawerTitle>
         </DrawerHeader>
         <motion.div
           layoutScroll
           className="modal-body space-y-6"
         >
           {query?.isPending && (
-            <SkeletonGroup label="Memuat kategori">
+            <SkeletonGroup label={t("products.categories.loading")}>
               <SkeletonRows />
             </SkeletonGroup>
           )}
           {query?.isError && (
             <div className="space-y-2">
               <p role="alert" className="text-destructive">
-                Gagal memuat daftar kategori.
+                {t("products.categories.loadError")}
               </p>
               <Button
                 type="button"
@@ -137,17 +139,17 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
                 loading={query.isFetching}
                 onClick={() => void query.refetch()}
               >
-                Coba lagi
+                {t("common.retry")}
               </Button>
             </div>
           )}
           {!currentOrder.length &&
             (props.source === "local" || query?.isSuccess) && (
-              <p className="text-muted-foreground">Belum ada kategori.</p>
+              <p className="text-muted-foreground">{t("products.categories.empty")}</p>
             )}
           {currentOrder.length === 1 && (
             <p className="text-muted-foreground">
-              Perlu minimal dua kategori untuk mengubah urutan.
+              {t("cashier.categoryReorder.minTwo")}
             </p>
           )}
           {error && (
@@ -157,7 +159,7 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
           )}
           {!orderIsCurrent && (
             <p role="alert" className="text-destructive">
-              Daftar kategori berubah. Buka kembali pengaturan urutan.
+              {t("cashier.categoryReorder.listChanged")}
             </p>
           )}
           {orderedCategories.length > 0 && (
@@ -170,14 +172,14 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
                 if (!disabled) setDraftOrder(next);
               }}
               className="divide-y"
-              aria-label="Susun kategori"
+              aria-label={t("cashier.categoryReorder.groupAria")}
             >
               {orderedCategories.map((category, index) => (
                 <OrderReorderItem
                   key={category.category_slug}
                   value={category.category_id ?? category.category_slug}
                   label={category.category_name}
-                  description={`${category.product_count} produk`}
+                  description={t("products.categories.productCount", { count: category.product_count })}
                   disabled={disabled}
                   moveUp={index > 0 ? () => move(index, index - 1) : undefined}
                   moveDown={
@@ -198,7 +200,7 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
                 variant="outline"
                 disabled={saveOrder.isPending}
               >
-                Batal
+                {t("common.cancel")}
               </Button>
             </DrawerClose>
             <Button
@@ -212,7 +214,7 @@ export function OrderCategoryReorderDrawer(props: DrawerProps) {
               loading={saveOrder.isPending}
               onClick={() => saveOrder.mutate(orderedCategories)}
             >
-              Simpan
+              {t("common.save")}
             </Button>
           </div>
         </DrawerFooter>

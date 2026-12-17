@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
@@ -23,9 +24,9 @@ import {
 } from "./users-api";
 
 const profileFields = [
-  { name: "fullname", label: "Nama lengkap", type: "text" },
-  { name: "email", label: "Email", type: "email" },
-  { name: "phone", label: "Nomor HP", type: "tel" },
+  { name: "fullname", labelKey: "users.form.fullname", type: "text" },
+  { name: "email", labelKey: "users.form.email", type: "email" },
+  { name: "phone", labelKey: "users.form.phone", type: "tel" },
 ] as const;
 const textFields = [
   ...profileFields.map(({ name }) => name),
@@ -48,6 +49,7 @@ function BranchField({
   editing?: boolean;
   invalid?: boolean;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const { data, isLoading } = useStore();
   const branches =
@@ -58,7 +60,7 @@ function BranchField({
     .filter(({ id }) => id && id !== "all" && (store.all_branches || id === store.branch_id))
     .map(({ id, name }) => ({ value: id, label: name }));
   if (editing && value && !options.some((option) => option.value === value)) {
-    options.unshift({ value, label: value === "all" ? "Semua cabang" : value });
+    options.unshift({ value, label: value === "all" ? t("users.allBranches") : value });
   }
 
   return (
@@ -68,11 +70,11 @@ function BranchField({
         htmlFor={id}
         className="block text-sm font-medium"
       >
-        Cabang
+        {t("branch.label")}
         {!editing && <span aria-hidden="true"> *</span>}
       </label>
       {isLoading && branches.length === 0 ? (
-        <SkeletonGroup label="Memuat cabang">
+        <SkeletonGroup label={t("users.form.loadingBranches")}>
           <Skeleton className="h-10 w-full" />
         </SkeletonGroup>
       ) : (
@@ -82,7 +84,7 @@ function BranchField({
           aria-describedby={invalid ? `${id}-error` : undefined}
           options={options}
           value={value}
-          placeholder="Pilih cabang"
+          placeholder={t("branch.placeholder")}
           onChange={onChange}
           disabled={disabled || options.length === 0}
           invalid={invalid}
@@ -91,17 +93,17 @@ function BranchField({
       )}
       {invalid && (
         <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
-          Pilih cabang pengguna.
+          {t("users.form.branchRequired")}
         </p>
       )}
     </div>
   );
 }
 
-function getUserAccessLabel(user: UserRecord | undefined) {
-  if (!user) return cashierLevel;
+function getUserAccessLabel(t: (key: string) => string, user: UserRecord | undefined) {
+  if (!user) return t("users.cashierRole");
   const role = user.user_role?.trim().toLowerCase();
-  if (user.is_cashier || role === "kasir") return cashierLevel;
+  if (user.is_cashier || role === "kasir") return t("users.cashierRole");
   if (
     role === "admin" ||
     role === "administrator" ||
@@ -110,7 +112,7 @@ function getUserAccessLabel(user: UserRecord | undefined) {
         .toLowerCase()
         .includes("admin"))
   )
-    return "Administrator";
+    return t("users.adminRole");
   return user.user_level || "—";
 }
 
@@ -125,6 +127,7 @@ export function UserForm({
   close: () => void;
   onPayment?: (payment: CashierPayment, userId?: string) => void;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const store = useAuthStore((state) => state.session?.account.store);
   const canChooseBranch = store?.all_branches === true;
@@ -217,14 +220,14 @@ export function UserForm({
       >
         <fieldset disabled={change.isPending} className="min-w-0 space-y-4">
           <legend className="mb-3 text-sm font-semibold text-muted-foreground">
-            Akun &amp; Akses
+            {t("users.form.accountAccessLegend")}
           </legend>
           <div className="space-y-2">
             <label
               htmlFor={`${id}-username`}
               className="block text-sm font-medium"
             >
-              Username
+              {t("users.form.username")}
             </label>
             <Input
               id={`${id}-username`}
@@ -246,7 +249,7 @@ export function UserForm({
                 role="alert"
                 className="text-sm text-destructive"
               >
-                {user ? "Username pengguna belum tersedia." : "Isi username pengguna."}
+                {user ? t("users.form.usernameUnavailable") : t("users.form.usernameRequired")}
               </p>
             )}
           </div>
@@ -256,7 +259,7 @@ export function UserForm({
                 htmlFor={`${id}-password`}
                 className="block text-sm font-medium"
               >
-                Password
+                {t("users.form.password")}
               </label>
               <Input
                 id={`${id}-password`}
@@ -269,7 +272,7 @@ export function UserForm({
                 id={`${id}-password-help`}
                 className="text-xs text-muted-foreground"
               >
-                Pengguna perlu password untuk login.
+                {t("users.form.passwordHelp")}
               </p>
             </div>
           )}
@@ -278,9 +281,9 @@ export function UserForm({
               htmlFor={`${id}-access`}
               className="block text-sm font-medium"
             >
-              Akses
+              {t("users.form.access")}
             </label>
-            <Input id={`${id}-access`} value={getUserAccessLabel(user)} disabled />
+            <Input id={`${id}-access`} value={getUserAccessLabel(t, user)} disabled />
           </div>
           {store && (!user || canChooseBranch) && (
             <BranchField
@@ -296,21 +299,21 @@ export function UserForm({
             />
           )}
           {!user && !store && (
-            <p role="status" className="text-sm text-muted-foreground">Cabang akun belum tersedia.</p>
+            <p role="status" className="text-sm text-muted-foreground">{t("users.form.branchUnavailable")}</p>
           )}
         </fieldset>
         <div className="my-5 border-t" />
         <fieldset disabled={change.isPending} className="min-w-0 space-y-4">
           <legend className="mb-3 text-sm font-semibold text-muted-foreground">
-            Profil
+            {t("users.form.profileLegend")}
           </legend>
-          {profileFields.map(({ name, label, type }) => (
+          {profileFields.map(({ name, labelKey, type }) => (
             <div key={name} className="space-y-2">
               <label
                 htmlFor={`${id}-${name}`}
                 className="block text-sm font-medium"
               >
-                {label}
+                {t(labelKey)}
               </label>
               <Input
                 id={`${id}-${name}`}
@@ -325,7 +328,7 @@ export function UserForm({
               htmlFor={`${id}-address`}
               className="block text-sm font-medium"
             >
-              Alamat
+              {t("users.form.address")}
             </label>
             <Textarea
               id={`${id}-address`}
@@ -335,7 +338,7 @@ export function UserForm({
           </div>
           <ImageInput
             id={`${id}-image`}
-            label="Foto profil"
+            label={t("profile.photoAlt")}
             value={photo}
             onChange={(source) => setPhoto(source || savedPhoto)}
             onFileChange={setImage}
@@ -357,7 +360,7 @@ export function UserForm({
             disabled={change.isPending}
             onClick={close}
           >
-            Batal
+            {t("common.cancel")}
           </Button>
           <Button
             type="submit"
@@ -365,7 +368,7 @@ export function UserForm({
             disabled={upload.busy || !!upload.error}
             loading={change.isPending}
           >
-            Simpan
+            {t("common.save")}
           </Button>
         </div>
       </Footer>

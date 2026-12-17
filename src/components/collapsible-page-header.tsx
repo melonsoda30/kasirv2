@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
@@ -10,6 +11,7 @@ import { AdminBranchSwitcher } from '@/features/auth/admin-branch-drawer'
 export function CollapsiblePageHeader({ title, backTo, children }: {
   title: string; backTo: LinkProps['to']; children: ReactNode
 }) {
+  const { t } = useTranslation()
   const [showTitle, setShowTitle] = useState(true)
   useEffect(() => {
     let anchor = Math.max(0, window.scrollY)
@@ -31,7 +33,7 @@ export function CollapsiblePageHeader({ title, backTo, children }: {
       )}>
         <div className="overflow-hidden" inert={!showTitle}>
           <div className="flex h-12 items-center gap-2 px-4">
-            <Button asChild type="button" variant="ghost" size="icon"><Link to={backTo} aria-label="Kembali"><ArrowLeft aria-hidden="true" /></Link></Button>
+            <Button asChild type="button" variant="ghost" size="icon"><Link to={backTo} aria-label={t('common.back')}><ArrowLeft aria-hidden="true" /></Link></Button>
             <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{title}</h1>
             <div className="min-w-0 max-w-[45%] empty:hidden"><AdminBranchSwitcher /></div>
           </div>

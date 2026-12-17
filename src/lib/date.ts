@@ -1,4 +1,5 @@
 import type { DateRange } from "react-day-picker";
+import i18n from "./i18n";
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -23,9 +24,9 @@ export function selectRangeDate(
 
 /** Calendar days use the browser's local date, without UTC date conversion. */
 export function formatDateRange(range: DateRange | undefined): string {
-  if (!range?.from) return "Semua tanggal";
+  if (!range?.from) return i18n.t("common.allDates");
   const start = dateFormatter.format(range.from);
-  if (!range.to) return `${start} - Pilih tanggal selesai`;
+  if (!range.to) return `${start} - ${i18n.t("common.selectEndDate")}`;
   if (range.from.toDateString() === range.to.toDateString()) return start;
   return `${start} - ${dateFormatter.format(range.to)}`;
 }

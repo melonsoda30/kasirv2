@@ -102,10 +102,7 @@ export function ProductImage({
 
 function Stock({ product }: { product: Product }) {
   const { t } = useTranslation();
-  if (product.useStock === false)
-    return (
-      <span className="shrink-0 text-xs text-muted-foreground">{t("products.noStock")}</span>
-    );
+  if (product.useStock === false) return null;
   if (product.stock <= 0)
     return (
       <StatusBadge tone="danger" className="shrink-0">
@@ -183,7 +180,7 @@ export function ProductCard({
               ? t("products.viewDetailBranch", { title: product.title, branch: branchName })
               : t("products.viewDetail", { title: product.title })
           }
-          aria-describedby={stockId}
+          aria-describedby={product.useStock !== false ? stockId : undefined}
         >
           <div className="w-full">
             <ProductImage product={product} />
@@ -199,9 +196,11 @@ export function ProductCard({
             </div>
             <div className="flex flex-col items-start gap-1">
               <ProductPrice product={product} />
-              <div id={stockId}>
-                <Stock product={product} />
-              </div>
+              {product.useStock !== false && (
+                <div id={stockId}>
+                  <Stock product={product} />
+                </div>
+              )}
             </div>
           </div>
         </button>

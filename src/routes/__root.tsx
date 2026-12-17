@@ -7,6 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getAdminBranch, getAuthSession, hasTrialEnded, isAdminAccount, isAdminMode, isCashierEventLevel, isTrialAccount, useAuthStore } from '@/features/auth/auth-store';
 import { AdminBranchSelection } from '@/features/auth/admin-branch-drawer';
 import { TrialDialog } from '@/features/auth/trial-dialog';
@@ -59,27 +60,36 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       return refresh ? refresh.then(check, check) : check()
     },
     component: RootLayout,
-    notFoundComponent: () => (
-      <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6">
-        {/* <h1 className="text-3xl font-semibold">Halaman tidak ditemukan</h1> */}
-        <Link to="/" className="text-link underline">
-          Kembali ke home
-        </Link>
-      </main>
-    ),
-    errorComponent: ({ reset }) => (
-      <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6">
-        <h1 className="text-3xl font-semibold">Halaman gagal dimuat</h1>
-        <Button type="button" onClick={reset}>
-          Coba lagi
-        </Button>
-        <Link to="/" className="text-link underline">
-          Kembali ke beranda
-        </Link>
-      </main>
-    ),
+    notFoundComponent: RootNotFound,
+    errorComponent: RootError,
   },
 );
+
+function RootNotFound() {
+  const { t } = useTranslation();
+  return (
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6">
+      <Link to="/" className="text-link underline">
+        {t('common.backToHome')}
+      </Link>
+    </main>
+  );
+}
+
+function RootError({ reset }: { reset: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6">
+      <h1 className="text-3xl font-semibold">{t('common.pageLoadError')}</h1>
+      <Button type="button" onClick={reset}>
+        {t('common.retry')}
+      </Button>
+      <Link to="/" className="text-link underline">
+        {t('common.backToHome')}
+      </Link>
+    </main>
+  );
+}
 
 function RootLayout() {
   const isAuthPage = useLocation({ select: (location) => authRoutes.has(location.pathname.replace(/\/+$/, '')) })

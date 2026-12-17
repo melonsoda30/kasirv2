@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
@@ -29,6 +30,7 @@ function PasswordField({
   autoComplete: "current-password" | "new-password";
   disabled: boolean;
 }) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   return (
     <div className="space-y-2">
@@ -55,8 +57,8 @@ function PasswordField({
           className="absolute top-1/2 right-1 size-10 -translate-y-1/2"
           aria-label={
             visible
-              ? `Sembunyikan ${label.toLowerCase()}`
-              : `Tampilkan ${label.toLowerCase()}`
+              ? t("profile.password.hideFieldAria", { label: label.toLowerCase() })
+              : t("profile.password.showFieldAria", { label: label.toLowerCase() })
           }
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
@@ -74,6 +76,7 @@ function ChangePasswordPage() {
 }
 
 function ChangePasswordForm() {
+  const { t } = useTranslation();
   const [step, setStep] = useState<"verify" | "change" | "done">("verify");
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
@@ -88,15 +91,15 @@ function ChangePasswordForm() {
     setError("");
     if (step === "change") {
       if (password.length < 8) {
-        setError("Password baru minimal 8 karakter.");
+        setError(t("profile.password.minLengthError"));
         return;
       }
       if (password === current) {
-        setError("Password baru harus berbeda dari password sekarang.");
+        setError(t("profile.password.sameError"));
         return;
       }
       if (password !== confirmation) {
-        setError("Konfirmasi password baru tidak cocok.");
+        setError(t("profile.password.mismatchError"));
         return;
       }
     }
@@ -114,7 +117,7 @@ function ChangePasswordForm() {
       }
       heading.current?.focus();
     } catch (cause) {
-      const fallback = "Perubahan gagal. Silakan coba lagi.";
+      const fallback = t("profile.password.failedError");
       let message = cause instanceof Error ? cause.message : fallback;
       if (isAxiosError<{ msg?: string }>(cause)) {
         message = cause.response?.data?.msg || fallback;
@@ -127,7 +130,7 @@ function ChangePasswordForm() {
   }
 
   return (
-    <PageLayout title="Ganti Password" prevLink="/profil">
+    <PageLayout title={t("profile.password.title")} prevLink="/profil">
       <div className="bento-surface space-y-5 p-4 sm:p-5">
         <div>
           <h2
@@ -135,14 +138,14 @@ function ChangePasswordForm() {
             tabIndex={-1}
             className="font-semibold outline-none"
           >
-            {step === "verify" && "Konfirmasi password sekarang"}
-            {step === "change" && "Buat password baru"}
-            {step === "done" && "Password berhasil diganti"}
+            {step === "verify" && t("profile.password.verifyHeading")}
+            {step === "change" && t("profile.password.changeHeading")}
+            {step === "done" && t("profile.password.doneHeading")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {step === "verify" && "Masukkan password sekarang untuk melanjutkan."}
-            {step === "change" && "Gunakan minimal 8 karakter dan konfirmasi password baru Anda."}
-            {step === "done" && "Gunakan password baru saat login berikutnya."}
+            {step === "verify" && t("profile.password.verifyDesc")}
+            {step === "change" && t("profile.password.changeDesc")}
+            {step === "done" && t("profile.password.doneDesc")}
           </p>
         </div>
         {step !== "done" && (
@@ -151,7 +154,7 @@ function ChangePasswordForm() {
               <PasswordField
                 key="current"
                 id="current-password"
-                label="Password sekarang"
+                label={t("profile.password.currentLabel")}
                 value={current}
                 onChange={setCurrent}
                 autoComplete="current-password"
@@ -162,7 +165,7 @@ function ChangePasswordForm() {
                 <PasswordField
                   key="new"
                   id="new-password"
-                  label="Password baru"
+                  label={t("profile.password.newLabel")}
                   value={password}
                   onChange={setPassword}
                   autoComplete="new-password"
@@ -170,7 +173,7 @@ function ChangePasswordForm() {
                 />
                 <PasswordField
                   id="confirm-password"
-                  label="Konfirmasi password baru"
+                  label={t("profile.password.confirmLabel")}
                   value={confirmation}
                   onChange={setConfirmation}
                   autoComplete="new-password"
@@ -181,7 +184,7 @@ function ChangePasswordForm() {
 
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" loading={busy} className="w-full">
-              {step === "verify" ? "Konfirmasi" : "Simpan password baru"}
+              {step === "verify" ? t("profile.password.verifyButton") : t("profile.password.saveButton")}
             </Button>
             {step === "change" && (
               <Button
@@ -197,14 +200,14 @@ function ChangePasswordForm() {
                   setError("");
                 }}
               >
-                Konfirmasi ulang password sekarang
+                {t("profile.password.reverifyButton")}
               </Button>
             )}
           </form>
         )}
         {step === "done" && (
           <Button asChild className="w-full">
-            <Link to="/profil">Kembali ke profil</Link>
+            <Link to="/profil">{t("profile.password.backToProfile")}</Link>
           </Button>
         )}
       </div>

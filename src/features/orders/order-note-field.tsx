@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Pencil, SquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ export function OrderNoteField({
   disabled?: boolean;
   nested?: boolean;
 }) {
+  const { t } = useTranslation();
   const setOrderNote = useOrderStore((state) => state.setOrderNote);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -40,13 +42,13 @@ export function OrderNoteField({
     >
       {note ? (
         <div className="space-y-2">
-          <p className="text-sm font-medium">Catatan pesanan</p>
+          <p className="text-sm font-medium">{t("cashier.note.label")}</p>
           <DrawerTrigger asChild>
             <Button
               type="button"
               variant="outline"
               disabled={disabled}
-              aria-label="Edit catatan pesanan"
+              aria-label={t("cashier.note.editAria")}
               className="w-full items-start justify-between px-3 text-left font-normal"
             >
               <span className="min-w-0 whitespace-pre-wrap break-words">
@@ -64,7 +66,7 @@ export function OrderNoteField({
             className="w-full"
             disabled={disabled}
           >
-            <SquareText aria-hidden="true" /> Tambah catatan
+            <SquareText aria-hidden="true" /> {t("cashier.note.addButton")}
           </Button>
         </DrawerTrigger>
       )}
@@ -72,7 +74,7 @@ export function OrderNoteField({
         aria-describedby={undefined}
       >
         <DrawerHeader>
-          <DrawerTitle>{note ? "Edit catatan" : "Tambah catatan"}</DrawerTitle>
+          <DrawerTitle>{note ? t("cashier.note.editTitle") : t("cashier.note.addTitle")}</DrawerTitle>
         </DrawerHeader>
         <form
           id={formId}
@@ -84,7 +86,7 @@ export function OrderNoteField({
           }}
         >
           <label className="grid gap-2 text-sm font-medium">
-            Catatan pesanan
+            {t("cashier.note.label")}
             <Textarea
               value={draft}
               onChange={(event) => setDraft(event.currentTarget.value)}
@@ -98,17 +100,17 @@ export function OrderNoteField({
               setOrderNote(order.id, '')
               setOpen(false)
             }}>
-              Hapus catatan
+              {t("cashier.note.deleteButton")}
             </Button>
           )}
           <div className="modal-actions">
             <DrawerClose asChild>
               <Button type="button" variant="outline">
-                Batal
+                {t("common.cancel")}
               </Button>
             </DrawerClose>
             <Button type="submit" form={formId}>
-              Simpan
+              {t("common.save")}
             </Button>
           </div>
         </DrawerFooter>

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useBlocker, type ShouldBlockFn } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -26,13 +27,14 @@ export function PaymentLeaveDialog({
   busy: boolean;
   pending: boolean;
 }) {
+  const { t } = useTranslation();
   const blocker = useBlocker({
     shouldBlockFn: shouldBlockPaymentNavigation,
     withResolver: true,
     enableBeforeUnload: true,
   });
   const reset = blocker.reset;
-  const destination = pending ? "Antrean" : "Order";
+  const destination = pending ? t("nav.queue") : t("nav.order");
 
   useEffect(() => {
     // Cancel a pending navigation if checkout is removed, for example after payment succeeds.
@@ -50,19 +52,19 @@ export function PaymentLeaveDialog({
         <DialogHeader>
           <DialogTitle>
             {busy
-              ? "Pembayaran sedang diproses"
-              : "Tinggalkan halaman pembayaran?"}
+              ? t("cashier.payment.leave.busyTitle")
+              : t("cashier.payment.leave.title")}
           </DialogTitle>
           <DialogDescription>
             {busy
-              ? "Tunggu sampai status pembayaran tersedia."
-              : `Pesanan tetap ada di ${destination} dan bisa dibayar nanti.`}
+              ? t("cashier.payment.leave.busyDesc")
+              : t("cashier.payment.leave.desc", { destination })}
           </DialogDescription>
         </DialogHeader>
         {busy && <DialogBody><Skeleton className="h-4 w-full" /></DialogBody>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={reset}>
-            {busy ? "Kembali ke pembayaran" : "Lanjut bayar"}
+            {busy ? t("cashier.payment.leave.backToPayment") : t("cashier.payment.leave.continuePayment")}
           </Button>
           {!busy && (
             <Button
@@ -70,7 +72,7 @@ export function PaymentLeaveDialog({
               variant="destructive"
               onClick={blocker.proceed}
             >
-              Tinggalkan
+              {t("cashier.payment.leave.leaveButton")}
             </Button>
           )}
         </DialogFooter>

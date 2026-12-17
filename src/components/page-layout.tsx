@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export function PageLayout({
   branchSwitcher?: ReactNode;
   wide?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       {(title || prevLink || headerAction || headerToolbar) && (
@@ -34,7 +36,7 @@ export function PageLayout({
           <div className={cn("page-gutter mx-auto flex min-h-12 items-center gap-2", !wide && "max-w-[40rem]")}>
             {prevLink && (
               <Button asChild variant="ghost" size="icon">
-                <Link to={prevLink} search={prevSearch} aria-label="Kembali">
+                <Link to={prevLink} search={prevSearch} aria-label={t("common.back")}>
                   <ArrowLeft aria-hidden="true" />
                 </Link>
               </Button>

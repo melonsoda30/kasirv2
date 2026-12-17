@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CalendarDays } from 'lucide-react'
 import { id as indonesia } from 'react-day-picker/locale'
 import { Calendar } from '@/components/ui/calendar'
@@ -18,11 +19,13 @@ export interface DatePickerProps {
 
 /** Single-date picker. Use DatePickerRange for a start and end date. */
 export function DatePicker({ id, type = 'default', value, onChange, disabled = false,
-  placeholder = 'Pilih tanggal' }: DatePickerProps) {
+  placeholder }: DatePickerProps) {
+  const { t } = useTranslation()
+  const resolvedPlaceholder = placeholder ?? t('common.selectDate')
   const [open, setOpen] = useState(false)
   const trigger = (
     <Button id={id} type="button" variant="outline" size="lg" disabled={disabled} className="w-full min-w-0 justify-start text-left text-base font-normal whitespace-normal">
-      <CalendarDays aria-hidden="true" />{value ? formatDate(value) : placeholder}
+      <CalendarDays aria-hidden="true" />{value ? formatDate(value) : resolvedPlaceholder}
     </Button>
   )
   const picker = (
@@ -34,12 +37,12 @@ export function DatePicker({ id, type = 'default', value, onChange, disabled = f
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent wide aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Pilih tanggal</DialogTitle>
+          <DialogTitle>{t('common.selectDate')}</DialogTitle>
         </DialogHeader>
         <DialogBody>{picker}</DialogBody>
         <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" variant="outline">Batal</Button>
+            <Button type="button" variant="outline">{t('common.cancel')}</Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
@@ -48,7 +51,7 @@ export function DatePicker({ id, type = 'default', value, onChange, disabled = f
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="start" aria-label="Pilih tanggal" className="w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-2">
+      <PopoverContent align="start" aria-label={t('common.selectDate')} className="w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-2">
         {picker}
       </PopoverContent>
     </Popover>

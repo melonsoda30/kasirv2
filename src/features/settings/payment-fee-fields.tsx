@@ -1,8 +1,8 @@
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import { SelectCombobox } from "@/components/select-combobox";
 import { Input } from "@/components/ui/input";
 import { PaymentFeeBearerField } from "./payment-fee-bearer-field";
-import { feeTypes } from "./payment-types";
 
 export function PaymentFeeFields({ feeType, fee, changeFeeType, changeFee, disabled, namePrefix = "", onFeeBearerChange, controlClassName }: {
   feeType: string;
@@ -14,15 +14,20 @@ export function PaymentFeeFields({ feeType, fee, changeFeeType, changeFee, disab
   onFeeBearerChange?: () => void;
   controlClassName?: string;
 }) {
+  const { t } = useTranslation();
   const id = useId();
+  const localizedFeeTypes = [
+    { value: "percent", label: t("settings.payment.feeTypePercent") },
+    { value: "fixed", label: t("settings.payment.feeTypeFixed") },
+  ];
 
   return (
     <>
       <div className="grid gap-2 text-sm">
-        <label htmlFor={id}>Jenis biaya</label>
+        <label htmlFor={id}>{t("settings.payment.feeTypeLabel")}</label>
         <SelectCombobox
           id={id}
-          options={feeTypes}
+          options={localizedFeeTypes}
           value={feeType}
           onChange={changeFeeType}
           searchable={false}
@@ -32,7 +37,7 @@ export function PaymentFeeFields({ feeType, fee, changeFeeType, changeFee, disab
         <input type="hidden" name={`${namePrefix}fee_type`} value={feeType} />
       </div>
       <label className="grid gap-2 text-sm">
-        Nilai biaya
+        {t("settings.payment.feeValueLabel")}
         <Input
           name={`${namePrefix}fee`}
           type="number"

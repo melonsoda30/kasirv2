@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, ShoppingBag } from "lucide-react";
 import { cn } from "cn";
 import { toast } from "sonner";
@@ -97,6 +98,7 @@ function OrderProductCard({
   product: Product;
   edit?: PendingProductEdit;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const orders = useOrderStore((state) => state.orders);
@@ -126,30 +128,39 @@ function OrderProductCard({
   const unavailable = edit
     ? edit.busy || (!edit.line && maximum <= 0)
     : !line && (!product.active || availableProductStock(product) <= 0);
-  let actionLabel = "Add to cart";
-  if (edit) actionLabel = "Tambah produk";
-  if (currentQuantity !== undefined) actionLabel = "Update Cart";
+  let actionLabel = t("cashier.order.addToCart");
+  if (edit) actionLabel = t("cashier.order.addProduct");
+  if (currentQuantity !== undefined) actionLabel = t("cashier.order.updateCart");
   const lowStock = isLowStock(product, remaining);
   const outOfStock = usesStock && remaining <= 0;
-  let stockLabel = "Tanpa stok";
+  let stockLabel = "";
   if (usesStock)
-    stockLabel = outOfStock ? "Stok habis" : `Stok tersedia ${remaining}`;
+    stockLabel = outOfStock ? t("products.stockEmpty") : t("cashier.order.stockAvailable", { count: remaining });
   const stockWarning = lowStock && (
-    <StatusBadge tone="warning">Hampir habis</StatusBadge>
+    <StatusBadge tone="warning">{t("stock.lowBadge")}</StatusBadge>
   );
-  const stock =
-    outOfStock && product.stock > 0 ? (
-      <StatusBadge tone="danger">{stockLabel}</StatusBadge>
-    ) : (
-      <span
-        className={cn(
-          "text-xs",
-          outOfStock ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {stockLabel}
-      </span>
-    );
+  let stock = null;
+  if (usesStock) {
+    stock =
+      outOfStock && product.stock > 0 ? (
+        <StatusBadge tone="danger">{stockLabel}</StatusBadge>
+      ) : (
+        <span
+          className={cn(
+            "text-xs",
+            outOfStock ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {stockLabel}
+        </span>
+      );
+  }
+  let cardAriaLabel = t("products.viewDetail", { title: product.title });
+  if (usesStock) {
+    cardAriaLabel = lowStock
+      ? t("cashier.order.productCardLowStockAria", { title: product.title, stock: stockLabel })
+      : t("cashier.order.productCardAria", { title: product.title, stock: stockLabel });
+  }
   return (
     <Drawer
       open={open}
@@ -162,7 +173,7 @@ function OrderProductCard({
         <button
           type="button"
           disabled={unavailable}
-          aria-label={`Detail ${product.title}, ${stockLabel}${lowStock ? ", hampir habis" : ""}`}
+          aria-label={cardAriaLabel}
           className="flex w-full flex-1 flex-col rounded-2xl text-left outline-none transition-colors enabled:hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
         >
           <div className="relative w-full">
@@ -176,12 +187,14 @@ function OrderProductCard({
           <div className="w-full flex-1 space-y-1 p-3">
             <h2 className="text-sm font-medium leading-5">{product.title}</h2>
             <ProductPrice product={product} />
-            <div className="grid justify-items-start gap-1">
-              {product.isBestSeller && (
-                <StatusBadge tone="success">Terlaris</StatusBadge>
-              )}
-              {stock}
-            </div>
+            {(product.isBestSeller || stock) && (
+              <div className="grid justify-items-start gap-1">
+                {product.isBestSeller && (
+                  <StatusBadge tone="success">{t("products.sort.best_seller")}</StatusBadge>
+                )}
+                {stock}
+              </div>
+            )}
           </div>
         </button>
       </DrawerTrigger>
@@ -233,7 +246,7 @@ function OrderProductCard({
             <div className="col-start-2 row-start-1 flex items-center gap-1 @min-[26rem]:gap-2">
               <QuantityStepButton
                 delta={-1}
-                label="Kurangi jumlah"
+                label={t("cashier.order.decreaseQty")}
                 disabled={quantity <= 1}
                 onClick={() => setQuantity((value) => value - 1)}
               />
@@ -243,14 +256,14 @@ function OrderProductCard({
                 min={1}
                 max={usesStock ? maximum : undefined}
                 step={1}
-                aria-label="Jumlah produk"
+                aria-label={t("cashier.order.productQtyAria")}
                 value={quantity || ""}
                 onChange={(event) => setQuantity(Number(event.target.value))}
                 className="h-11 w-12 text-center tabular-nums @min-[26rem]:h-12 @min-[26rem]:w-16 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
               />
               <QuantityStepButton
                 delta={1}
-                label="Tambah jumlah"
+                label={t("cashier.order.increaseQty")}
                 disabled={quantity >= maximum}
                 onClick={() => setQuantity((value) => value + 1)}
               />
@@ -288,11 +301,12 @@ function OrderProductCard({
               const order = state.orders.find(
                 (order) => order.id === state.activeId,
               );
-              const action =
+              const orderName = order?.name ?? t("cashier.order.defaultOrderName");
+              toast.success(
                 currentQuantity === undefined
-                  ? "Ditambahkan ke"
-                  : "Jumlah diperbarui di";
-              toast.success(`${action} ${order?.name ?? "pesanan"}`);
+                  ? t("cashier.order.addedToOrder", { order: orderName })
+                  : t("cashier.order.updatedInOrder", { order: orderName }),
+              );
               setOpen(false);
             }}
           >
@@ -313,6 +327,7 @@ export function OrderPage({
   editTrxId?: string;
   returnSession?: string;
 }) {
+  const { t } = useTranslation();
   const account = useAuthStore((state) => state.session?.account);
   const cashierMode = useAuthStore((state) => usesCashierMode(state.session));
   const draftOwner = useAuthStore((state) => orderOwner(state.session));
@@ -464,7 +479,7 @@ export function OrderPage({
       { order: pendingOrder, transaction: serverOrder },
       {
         onSuccess: () => {
-          toast.success("Perubahan pesanan tersimpan.");
+          toast.success(t("cashier.order.changesSaved"));
           void navigate({
             to: "/cart",
             search: { session: returnSession },
@@ -478,7 +493,7 @@ export function OrderPage({
     return (
       <main id="main-content" className="page-gutter py-4">
         <p role="status" className="text-sm text-muted-foreground">
-          Menyiapkan pesanan...
+          {t("cashier.order.preparing")}
         </p>
       </main>
     );
@@ -499,7 +514,7 @@ export function OrderPage({
               <Link
                 to="/cart"
                 search={{ session: returnSession }}
-                aria-label="Kembali ke antrean"
+                aria-label={t("cashier.order.backToQueue")}
               >
                 <ArrowLeft />
               </Link>
@@ -507,13 +522,13 @@ export function OrderPage({
           )}
           {!home && !editTrxId && (
             <Button asChild type="button" variant="ghost" size="icon">
-              <Link to="/profil" aria-label="Kembali ke profil">
+              <Link to="/profil" aria-label={t("users.backToProfile")}>
                 <ArrowLeft />
               </Link>
             </Button>
           )}
           <h1 className="flex-1 text-lg font-semibold">
-            {editTrxId ? "Edit pesanan" : "Order"}
+            {editTrxId ? t("cashier.order.editTitle") : t("cashier.order.title")}
           </h1>
           {requiresShift && (
             <CashSessionControl presentation="popover" ref={sessionControl} />
@@ -522,8 +537,8 @@ export function OrderPage({
         <div className="page-gutter flex items-center gap-2">
           <Input
             type="search"
-            aria-label="Cari produk untuk pesanan"
-            placeholder="Cari produk..."
+            aria-label={t("cashier.order.searchAria")}
+            placeholder={t("products.searchPlaceholder")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="flex-1"
@@ -539,7 +554,7 @@ export function OrderPage({
         <div className="page-gutter flex h-14 items-center gap-2">
           <div
             role="group"
-            aria-label="Kategori produk"
+            aria-label={t("products.categoriesAria")}
             className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto"
           >
             <Button
@@ -550,7 +565,7 @@ export function OrderPage({
               aria-pressed={selectedCategory === null}
               onClick={() => setCategory(null)}
             >
-              Semua
+              {t("common.all")}
             </Button>
             {categories.map(({ category_slug: value, category_name: name }) => (
               <Button
@@ -596,7 +611,7 @@ export function OrderPage({
         className="page-gutter min-w-0 flex-1 pt-4 pb-28 sm:pt-6"
       >
         {editTrxId && detail.isPending && (
-          <CatalogSkeleton label="Memuat pesanan" />
+          <CatalogSkeleton label={t("cashier.order.loadingOrder")} />
         )}
         {editTrxId && detail.isError && (
           <div className="space-y-3">
@@ -607,24 +622,24 @@ export function OrderPage({
               loading={detail.isFetching}
               onClick={() => void detail.refetch()}
             >
-              Coba lagi
+              {t("common.retry")}
             </Button>
           </div>
         )}
         {editTrxId && detail.isSuccess && !serverOrder && (
           <p role="status">
             {wrongBranch
-              ? "Cabang pesanan tidak sesuai dengan cabang kasir."
-              : "Pesanan sudah tidak menunggu pembayaran."}
+              ? t("cashier.order.wrongBranch")
+              : t("cashier.order.noLongerPending")}
           </p>
         )}
         {displayCatalog.isPending && (!editTrxId || serverOrder) && (
-          <CatalogSkeleton />
+          <CatalogSkeleton label={t("products.loading")} />
         )}
         {displayUnavailable && (
           <div className="space-y-3 py-12 text-center">
             <p role="alert" className="text-sm text-destructive">
-              Gagal memuat produk.
+              {t("products.loadErrorShort")}
             </p>
             <Button
               type="button"
@@ -632,7 +647,7 @@ export function OrderPage({
               loading={displayCatalog.isFetching}
               onClick={() => void displayCatalog.refetch()}
             >
-              Coba lagi
+              {t("common.retry")}
             </Button>
           </div>
         )}
@@ -670,7 +685,7 @@ export function OrderPage({
         )}
         {showProducts && visible.length === 0 && (
           <p className="py-16 text-center text-sm text-muted-foreground">
-            Produk tidak ditemukan.
+            {t("stock.notFound")}
           </p>
         )}
       </main>
@@ -688,11 +703,12 @@ export function OrderPage({
               >
                 <span className="flex items-center gap-2">
                   <ShoppingBag aria-hidden="true" />
-                  {active.items.reduce(
-                    (sum, item) => sum + item.quantity,
-                    0,
-                  )}{" "}
-                  item
+                  {t("cashier.order.itemCount", {
+                    count: active.items.reduce(
+                      (sum, item) => sum + item.quantity,
+                      0,
+                    ),
+                  })}
                 </span>
                 <span className="tabular-nums">
                   {formatCurrency(orderTotal(active))}
@@ -709,7 +725,7 @@ export function OrderPage({
             }}
           >
             <DrawerHeader>
-              <DrawerTitle>Ringkasan pesanan</DrawerTitle>
+              <DrawerTitle>{t("cashier.order.summaryTitle")}</DrawerTitle>
               <DrawerDescription>{active.name}</DrawerDescription>
             </DrawerHeader>
             <DrawerBody>
@@ -765,7 +781,7 @@ export function OrderPage({
                     loading={pendingEdit.isPending}
                     onClick={saveEditedOrder}
                   >
-                    Simpan
+                    {t("common.save")}
                   </Button>
                 </>
               )}
@@ -795,7 +811,7 @@ export function OrderPage({
                       openShiftAfterSummary.current = true;
                     }}
                   >
-                    {cashSession.isError ? "Periksa shift" : "Buka shift"}
+                    {cashSession.isError ? t("cashier.order.checkShift") : t("cashSession.control.openShift")}
                   </Button>
                 </DrawerClose>
               )}
@@ -814,9 +830,9 @@ export function OrderPage({
           closeDisabled={cancelPending.isPending}
         >
           <DialogHeader>
-            <DialogTitle>Hapus produk terakhir?</DialogTitle>
+            <DialogTitle>{t("cashier.order.removeLastItemTitle")}</DialogTitle>
             <DialogDescription>
-              Menghapus produk terakhir akan menghapus pesanan ini dari antrean.
+              {t("cashier.order.removeLastItemDesc")}
             </DialogDescription>
           </DialogHeader>
           {cancelPending.isError && (
@@ -833,7 +849,7 @@ export function OrderPage({
               disabled={cancelPending.isPending}
               onClick={() => setCancelId(null)}
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -855,7 +871,7 @@ export function OrderPage({
                 });
               }}
             >
-              Hapus
+              {t("common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

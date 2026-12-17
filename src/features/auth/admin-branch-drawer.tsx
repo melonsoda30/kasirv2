@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { ChevronDown, Store } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -22,6 +23,7 @@ import { getAdminBranch, getAdminBranches, getSuggestedAdminBranch, useAuthStore
 export type AdminBranchChangeStatus = "dirty" | "busy" | undefined;
 
 export function AdminBranchSelection({ account }: { account: Account }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const returnTo = useLocation({ select: (location) => location.href });
   return (
@@ -31,7 +33,7 @@ export function AdminBranchSelection({ account }: { account: Account }) {
         try {
           await logoutSession();
         } catch {
-          toast.error("Gagal mengakhiri sesi di server.");
+          toast.error(t("profile.logoutServerError"));
         }
         void navigate({ to: "/login", search: { redirect: returnTo }, replace: true });
       }}
@@ -58,6 +60,7 @@ function AdminBranchDrawer({ account, active, getFormStatus, onApplied, onLogout
   onLogout?: () => void;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => active?.id ?? getSuggestedAdminBranch(account)?.id ?? "");
@@ -70,7 +73,7 @@ function AdminBranchDrawer({ account, active, getFormStatus, onApplied, onLogout
     if (!canApply) return;
     const status = getFormStatus?.();
     if (status === "busy") {
-      toast.info("Tunggu proses saat ini selesai sebelum mengganti cabang.");
+      toast.info(t("branch.busyError"));
       return;
     }
     if (status === "dirty" && !confirming) {
@@ -78,7 +81,7 @@ function AdminBranchDrawer({ account, active, getFormStatus, onApplied, onLogout
       return;
     }
     if (!useAuthStore.getState().setAdminBranch(draft)) {
-      toast.error("Cabang tujuan sudah tidak tersedia.");
+      toast.error(t("branch.unavailableError"));
       return;
     }
     setOpen(false);
@@ -100,7 +103,7 @@ function AdminBranchDrawer({ account, active, getFormStatus, onApplied, onLogout
     >
       {active && (
         <DrawerTrigger asChild>
-          <Button type="button" variant="outline" size="sm" className={cn("max-w-full min-w-0", compact && "max-sm:w-9 max-sm:px-0")} aria-label={`Ganti cabang, cakupan aktif ${active.name}`} disabled={branches.length < 2}>
+          <Button type="button" variant="outline" size="sm" className={cn("max-w-full min-w-0", compact && "max-sm:w-9 max-sm:px-0")} aria-label={t("branch.switchAria", { name: active.name })} disabled={branches.length < 2}>
             <Store aria-hidden="true" />
             <span className={cn("truncate", compact && "max-sm:hidden")}>{active.name}</span>
             <ChevronDown className={cn(compact && "max-sm:hidden")} aria-hidden="true" />
@@ -109,39 +112,39 @@ function AdminBranchDrawer({ account, active, getFormStatus, onApplied, onLogout
       )}
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{confirming ? "Buang perubahan?" : active ? "Ganti cabang" : "Pilih cabang"}</DrawerTitle>
-          {confirming && <DrawerDescription>Perubahan yang belum disimpan akan dibuang saat pindah ke {selected?.name}.</DrawerDescription>}
-          {!confirming && active && <DrawerDescription>Cakupan aktif {active.name}</DrawerDescription>}
-          {!active && <DrawerDescription>Pilih cabang untuk melanjutkan ke halaman admin.</DrawerDescription>}
+          <DrawerTitle>{confirming ? t("branch.discardTitle") : active ? t("branch.switchTitle") : t("branch.selectTitle")}</DrawerTitle>
+          {confirming && <DrawerDescription>{t("branch.discardDesc", { name: selected?.name })}</DrawerDescription>}
+          {!confirming && active && <DrawerDescription>{t("branch.activeScope", { name: active.name })}</DrawerDescription>}
+          {!active && <DrawerDescription>{t("branch.selectDesc")}</DrawerDescription>}
         </DrawerHeader>
         {!confirming && (
           <DrawerBody>
             {branches.length > 0 && (
               <div className="space-y-2">
-                <label htmlFor={id} className="font-medium">Cabang</label>
+                <label htmlFor={id} className="font-medium">{t("branch.label")}</label>
                 <SelectCombobox
                   id={id}
                   options={branches.map(({ id, name }) => ({ value: id, label: name }))}
                   value={selected?.id ?? ""}
                   onChange={setDraft}
-                  placeholder="Pilih cabang"
+                  placeholder={t("branch.placeholder")}
                 />
               </div>
             )}
-            {!branches.length && <p role="status" className="text-muted-foreground">Akun ini belum memiliki cabang yang tersedia.</p>}
+            {!branches.length && <p role="status" className="text-muted-foreground">{t("branch.noBranches")}</p>}
           </DrawerBody>
         )}
         <DrawerFooter actions>
           {active && !confirming && (
-            <DrawerClose asChild><Button type="button" variant="outline">Batal</Button></DrawerClose>
+            <DrawerClose asChild><Button type="button" variant="outline">{t("common.cancel")}</Button></DrawerClose>
           )}
-          {confirming && <Button type="button" variant="outline" onClick={() => setConfirming(false)}>Kembali</Button>}
-          {!branches.length && onLogout && <Button type="button" variant="outline" onClick={onLogout}>Keluar</Button>}
+          {confirming && <Button type="button" variant="outline" onClick={() => setConfirming(false)}>{t("common.back")}</Button>}
+          {!branches.length && onLogout && <Button type="button" variant="outline" onClick={onLogout}>{t("branch.logout")}</Button>}
           {!!branches.length && (
             <Button type="button" variant={confirming ? "destructive" : "default"} disabled={!canApply} onClick={apply}>
-              {confirming && "Buang dan pindah"}
-              {!confirming && active && "Terapkan"}
-              {!active && "Lanjutkan"}
+              {confirming && t("branch.discardAndSwitch")}
+              {!confirming && active && t("branch.apply")}
+              {!active && t("branch.continue")}
             </Button>
           )}
         </DrawerFooter>

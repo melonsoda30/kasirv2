@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   House,
   Package,
@@ -13,27 +14,28 @@ import { useAuthStore, usesCashierMode } from "@/features/auth/auth-store";
 import { cn } from "@/lib/cn";
 
 const adminItems = [
-  { to: "/", label: "Home", icon: House },
-  { to: "/produk", label: "Produk", icon: Package },
-  { to: "/penjualan", label: "Penjualan", icon: ShoppingBag },
-  { to: "/stok", label: "Stok", icon: Boxes },
-  { to: "/profil", label: "Profil", icon: UserRound },
+  { to: "/", labelKey: "nav.home", icon: House },
+  { to: "/produk", labelKey: "nav.products", icon: Package },
+  { to: "/penjualan", labelKey: "nav.sales", icon: ShoppingBag },
+  { to: "/stok", labelKey: "nav.stock", icon: Boxes },
+  { to: "/profil", labelKey: "nav.profile", icon: UserRound },
 ] as const;
 
 const cashierItems = [
-  // { to: "/stok", label: "Stok", icon: Boxes },
-  { to: "/cart", label: "Antrean", icon: ListOrdered },
-  { to: "/", label: "Order", icon: ClipboardList },
-  { to: "/penjualan", label: "Transaksi", icon: ReceiptText },
-  { to: "/profil", label: "Profil", icon: UserRound },
+  // { to: "/stok", labelKey: "nav.stock", icon: Boxes },
+  { to: "/cart", labelKey: "nav.queue", icon: ListOrdered },
+  { to: "/", labelKey: "nav.order", icon: ClipboardList },
+  { to: "/penjualan", labelKey: "nav.transactions", icon: ReceiptText },
+  { to: "/profil", labelKey: "nav.profile", icon: UserRound },
 ] as const;
 
 export function BottomNav() {
+  const { t } = useTranslation();
   const cashierMode = useAuthStore((state) => usesCashierMode(state.session));
   const items = cashierMode ? cashierItems : adminItems;
   return (
     <nav
-      aria-label="Menu utama"
+      aria-label={t("nav.mainMenuAria")}
       className="bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     >
       <div
@@ -42,7 +44,7 @@ export function BottomNav() {
           cashierMode ? "grid-cols-4" : "grid-cols-5",
         )}
       >
-        {items.map(({ to, label, icon: Icon }) => (
+        {items.map(({ to, labelKey, icon: Icon }) => (
           <Link
             key={to}
             to={to}
@@ -54,7 +56,7 @@ export function BottomNav() {
             <span className="grid h-8 w-12 place-items-center rounded-xl transition-colors group-hover:bg-muted/60 group-aria-[current=page]:bg-primary group-aria-[current=page]:text-primary-foreground group-hover:group-aria-[current=page]:bg-primary-hover motion-reduce:transition-none">
               <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
             </span>
-            <span>{label}</span>
+            <span>{t(labelKey)}</span>
           </Link>
         ))}
       </div>

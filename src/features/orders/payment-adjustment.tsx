@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -18,6 +19,7 @@ export function PaymentAdjustment({
   onSave: (name: string, value: number, type: Discount["type"]) => void;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState(initial?.name ?? "");
   const [type, setType] = useState<Discount["type"]>(
@@ -47,7 +49,7 @@ export function PaymentAdjustment({
         }}
       >
         <label className="grid gap-2 font-medium">
-          {kind === "fee" ? "Nama Biaya" : "Nama Diskon"}
+          {kind === "fee" ? t("common.paymentAdjustment.feeName") : t("common.paymentAdjustment.discountName")}
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -57,7 +59,7 @@ export function PaymentAdjustment({
         </label>
         {kind === "discount" && (
           <fieldset>
-            <legend className="mb-2 font-medium">Tipe Diskon</legend>
+            <legend className="mb-2 font-medium">{t("common.paymentAdjustment.discountType")}</legend>
             <div className="flex gap-2">
               {(["nominal", "percent"] as const).map((option) => (
                 <label
@@ -79,16 +81,16 @@ export function PaymentAdjustment({
                       setValue("");
                     }}
                   />
-                  {option === "nominal" ? "Nominal (Rp)" : "Persen (%)"}
+                  {option === "nominal" ? t("common.paymentAdjustment.nominalOption") : t("common.paymentAdjustment.percentOption")}
                 </label>
               ))}
             </div>
           </fieldset>
         )}
         <label className="grid gap-2 font-medium">
-          {kind === "fee" && "Harga (Rp)"}
-          {kind === "discount" && percent && "Nilai (%)"}
-          {kind === "discount" && !percent && "Nilai (Rp)"}
+          {kind === "fee" && t("common.paymentAdjustment.feePrice")}
+          {kind === "discount" && percent && t("common.paymentAdjustment.percentValue")}
+          {kind === "discount" && !percent && t("common.paymentAdjustment.nominalValue")}
           {percent ? (
             <Input
               type="number"
@@ -113,15 +115,15 @@ export function PaymentAdjustment({
       <DrawerFooter>
         <div className={cn("modal-actions", initial && "grid-cols-3!")}>
           <DrawerClose asChild>
-            <Button type="button" variant="outline">Batal</Button>
+            <Button type="button" variant="outline">{t("common.cancel")}</Button>
           </DrawerClose>
           {initial && (
             <Button type="button" variant="destructive" onClick={onRemove}>
-              Hapus
+              {t("common.delete")}
             </Button>
           )}
           <Button type="submit" form={id} disabled={!valid}>
-            Simpan
+            {t("common.save")}
           </Button>
         </div>
       </DrawerFooter>

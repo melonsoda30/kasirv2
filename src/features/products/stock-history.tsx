@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { DrawerBody } from "@/components/ui/drawer";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatNominal } from "@/lib/currency";
@@ -12,6 +13,7 @@ function historyTimestamp(at: string) {
 }
 
 function StockHistoryRow({ entry, day }: { entry: HistoryEntry; day: string }) {
+  const { t } = useTranslation();
   const timestamp = historyTimestamp(entry.at);
   const time = day ? timestamp.slice(day.length + 1) : "";
   const actor = entry.by_name?.trim() || entry.by_username?.trim();
@@ -21,7 +23,7 @@ function StockHistoryRow({ entry, day }: { entry: HistoryEntry; day: string }) {
     <li className="space-y-2 p-3 sm:px-4">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 space-y-0.5">
-          <p className="break-words font-medium">{entry.type === "mutasi" ? "Perbarui stok" : entry.type}</p>
+          <p className="break-words font-medium">{entry.type === "mutasi" ? t("stock.drawer.updateAction") : entry.type}</p>
           {(time || actor || (!day && timestamp)) && (
             <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
               {time && <time dateTime={timestamp} className="tabular-nums">{time}</time>}
@@ -36,11 +38,11 @@ function StockHistoryRow({ entry, day }: { entry: HistoryEntry; day: string }) {
       </div>
       <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted/60 px-3 py-2 tabular-nums">
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Sebelum</dt>
+          <dt className="text-xs text-muted-foreground">{t("stock.history.before")}</dt>
           <dd className="break-words font-medium">{formatNominal(entry.before)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Sesudah</dt>
+          <dt className="text-xs text-muted-foreground">{t("stock.history.after")}</dt>
           <dd className="break-words font-semibold">{formatNominal(entry.after)}</dd>
         </div>
       </dl>
@@ -50,6 +52,7 @@ function StockHistoryRow({ entry, day }: { entry: HistoryEntry; day: string }) {
 }
 
 export function StockHistory({ item }: { item: StockRecord }) {
+  const { t } = useTranslation();
   const days = new Map<string, HistoryEntry[]>();
   const history = [...item.history].sort((first, second) => historyTimestamp(second.at).localeCompare(historyTimestamp(first.at)));
   for (const entry of history) {
@@ -64,24 +67,24 @@ export function StockHistory({ item }: { item: StockRecord }) {
   return (
     <DrawerBody className="flow-panel space-y-4">
       <dl className="bento-surface space-y-1 p-3 sm:p-4">
-        <dt className="text-xs text-muted-foreground">Stok saat ini</dt>
+        <dt className="text-xs text-muted-foreground">{t("stock.currentStock")}</dt>
         <dd className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="break-words text-2xl font-semibold tracking-tight tabular-nums">{formatNominal(item.quantity)}</span>
-            <span className="text-xs text-muted-foreground">unit</span>
+            <span className="text-xs text-muted-foreground">{t("stock.unit")}</span>
           </span>
-          {item.quantity <= 0 && <StatusBadge tone="danger">Habis</StatusBadge>}
-          {isLowStockQuantity(item.quantity) && <StatusBadge tone="warning">Hampir habis</StatusBadge>}
+          {item.quantity <= 0 && <StatusBadge tone="danger">{t("stock.outBadge")}</StatusBadge>}
+          {isLowStockQuantity(item.quantity) && <StatusBadge tone="warning">{t("stock.lowBadge")}</StatusBadge>}
         </dd>
       </dl>
 
       {days.size === 0 && (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">Belum ada histori stok.</p>
+        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">{t("stock.history.empty")}</p>
       )}
       {[...days].map(([day, entries]) => (
         <section key={day} className="space-y-2">
           <h3 className="px-1 text-xs font-semibold text-muted-foreground">
-            {day ? <time dateTime={day}>{formatDate(new Date(`${day}T00:00:00`))}</time> : "Tanggal tidak tersedia"}
+            {day ? <time dateTime={day}>{formatDate(new Date(`${day}T00:00:00`))}</time> : t("stock.history.dateUnavailable")}
           </h3>
           <ul className="bento-surface divide-y">
             {entries.map((entry, index) => (

@@ -1,5 +1,6 @@
-﻿import { useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -46,9 +47,10 @@ function formatFee(method: PaymentMethod) {
 }
 
 function PaymentSettingsPage() {
+  const { t } = useTranslation();
   return (
     <StoreSettingsPage
-      title="Pembayaran & Biaya"
+      title={t("settings.payment.title")}
       compactHeader
       allowEmptySettings
       headerAction={({ payment }, update) => (
@@ -69,6 +71,7 @@ function PaymentMethodList({
   payment: PaymentMethod[];
   update: SaveStoreSettings;
 }) {
+  const { t } = useTranslation();
   const [deleting, setDeleting] = useState<PaymentMethod | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -87,12 +90,12 @@ function PaymentMethodList({
         return payment.length === current.payment.length ? {} : { payment };
       });
       setDeleting(null);
-      toast.success("Metode pembayaran dihapus.");
+      toast.success(t("settings.payment.deleteSuccess"));
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : "Gagal menghapus metode pembayaran.",
+          : t("settings.payment.deleteError"),
       );
     } finally {
       setPending(false);
@@ -107,11 +110,11 @@ function PaymentMethodList({
       className="space-y-3"
     >
       <h2 id="payment-settings-title" className="font-semibold">
-        Metode pembayaran
+        {t("settings.payment.sectionTitle")}
       </h2>
       {!payment.length && (
         <p className="bento-surface p-4 text-sm text-muted-foreground">
-          Belum ada metode pembayaran.
+          {t("settings.payment.empty")}
         </p>
       )}
       {payment.map((method) => (
@@ -144,12 +147,12 @@ function PaymentMethodList({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Hapus metode pembayaran?</DialogTitle>
+            <DialogTitle>{t("settings.payment.deleteConfirmTitle")}</DialogTitle>
             <DialogDescription>
               {deleting &&
-                `${deleting.title} akan dihapus dari pengaturan pembayaran.`}
+                t("settings.payment.deleteConfirmDesc", { title: deleting.title })}
               {deleting?.code.toLowerCase() === "cash" &&
-                " Kasir tetap menyediakan Tunai bawaan."}
+                ` ${t("settings.payment.deleteCashNotice")}`}
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -164,7 +167,7 @@ function PaymentMethodList({
               disabled={pending}
               onClick={() => setDeleting(null)}
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -172,7 +175,7 @@ function PaymentMethodList({
               loading={pending}
               onClick={() => void remove()}
             >
-              Hapus metode
+              {t("settings.payment.deleteAction")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -190,6 +193,7 @@ function PaymentMethodCard({
   update: SaveStoreSettings;
   onDelete: (button: HTMLButtonElement) => void;
 }) {
+  const { t } = useTranslation();
   const isCash = ["cash", "tunai"].includes(method.type.trim().toLowerCase());
   const hasQris =
     Boolean(method.image) ||
@@ -197,8 +201,11 @@ function PaymentMethodCard({
       /qris/i.test(value),
     );
   const showFeeFields = !isCash || method.fee_active || method.fee > 0;
-  const feeStatus = method.fee_active ? "" : ", nonaktif";
-  const feeSummary = showFeeFields ? `Biaya ${formatFee(method)}${feeStatus}` : undefined;
+  const feeSummary = showFeeFields
+    ? method.fee_active
+      ? t("settings.payment.feeSummary", { fee: formatFee(method) })
+      : t("settings.payment.feeSummaryInactive", { fee: formatFee(method) })
+    : undefined;
 
   const [image, setImage] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -218,7 +225,7 @@ function PaymentMethodCard({
       active={method.is_active}
       preview={
         savedImage ? (
-          <ImagePreview key={savedImage} src={savedImage} label="Gambar QRIS" />
+          <ImagePreview key={savedImage} src={savedImage} label={t("settings.payment.qrisImageLabel")} />
         ) : undefined
       }
       actions={
@@ -227,7 +234,7 @@ function PaymentMethodCard({
           variant="ghost"
           size="icon"
           className="text-destructive hover:text-destructive"
-          aria-label={`Hapus ${method.title}`}
+          aria-label={t("settings.payment.deleteAria", { title: method.title })}
           onClick={(event) => onDelete(event.currentTarget)}
         >
           <Trash2 aria-hidden="true" />
@@ -246,7 +253,7 @@ function PaymentMethodCard({
           ? String(values.get("title") ?? "").trim()
           : undefined;
         if (title === "")
-          throw new Error("Nama metode pembayaran wajib diisi.");
+          throw new Error(t("settings.payment.nameRequiredError"));
         const upload =
           values && file ? { file, paymentCode: method.code } : undefined;
         const feeChanges: Partial<Pick<PaymentMethod, "fee" | "fee_active" | "fee_bearer">> = {};
@@ -254,11 +261,11 @@ function PaymentMethodCard({
           const feeInput = values.get("fee");
           const amount = Number(feeInput);
           if (typeof feeInput !== "string" || !feeInput.trim() || !Number.isFinite(amount) || amount < 0) {
-            throw new Error("Masukkan nilai biaya yang valid.");
+            throw new Error(t("settings.payment.invalidFeeError"));
           }
           const feeBearer = values.get("fee_bearer");
           if (!isCash && !isPaymentFeeBearer(feeBearer)) {
-            throw new Error("Pilih penanggung biaya.");
+            throw new Error(t("settings.payment.selectFeeBearerError"));
           }
           const feeActive = values.get("fee_status") === "true";
           if (amount !== method.fee) feeChanges.fee = amount;
@@ -272,7 +279,7 @@ function PaymentMethodCard({
             ({ code }) => code === method.code,
           );
           if (!currentMethod)
-            throw new Error("Metode pembayaran sudah tidak tersedia.");
+            throw new Error(t("settings.payment.unavailableError"));
 
           return {
             payment: current.payment.map((entry) =>
@@ -292,7 +299,7 @@ function PaymentMethodCard({
     >
       <div className="space-y-4">
         <label className="grid gap-2 text-sm">
-          Nama metode
+          {t("settings.payment.methodNameLabel")}
           <Input name="title" defaultValue={method.title} required />
         </label>
         {showFeeFields && (
@@ -301,7 +308,7 @@ function PaymentMethodCard({
               initialValue={String(method.fee_active)}
             />
             <label className="grid gap-2 text-sm">
-              {method.fee_type === "percent" ? "Biaya (%)" : "Nominal biaya"}
+              {method.fee_type === "percent" ? t("settings.payment.feePercentLabel") : t("settings.payment.feeFlatLabel")}
               <Input
                 name="fee"
                 type="number"
@@ -317,13 +324,13 @@ function PaymentMethodCard({
         {hasQris && (
           <ImageInput
             id={`payment-image-${method.code}`}
-            label="Gambar QRIS"
+            label={t("settings.payment.qrisImageLabel")}
             value={image || savedImage}
             onChange={setImage}
             onFileChange={setFile}
             onStatusChange={setStatus}
             removable={file !== null}
-            removeLabel="Batalkan pilihan"
+            removeLabel={t("settings.payment.cancelSelection")}
           />
         )}
       </div>
@@ -331,19 +338,19 @@ function PaymentMethodCard({
   );
 }
 
-const feeStatusOptions = [
-  { value: "true", label: "Aktif" },
-  { value: "false", label: "Nonaktif" },
-];
-
 function FeeStatusCombobox({ initialValue }: { initialValue: string }) {
+  const { t } = useTranslation();
   const id = useId();
   const [value, setValue] = useState(initialValue);
+  const feeStatusOptions = [
+    { value: "true", label: t("common.active") },
+    { value: "false", label: t("common.inactive") },
+  ];
 
   return (
     <div className="grid gap-2 text-sm">
       <label id={`${id}-label`} htmlFor={id}>
-        Status biaya
+        {t("settings.payment.feeStatusLabel")}
       </label>
       <SelectCombobox
         id={id}

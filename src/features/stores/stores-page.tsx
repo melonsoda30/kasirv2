@@ -1,4 +1,5 @@
 import { Store } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
@@ -36,13 +37,14 @@ function StoreSummary({ store }: { store: AdminStore }) {
 }
 
 export function StoresPage() {
+  const { t } = useTranslation();
   const storeQuery = useStore();
   const store = storeQuery.data;
 
   return (
-    <PageLayout title="Toko" prevLink="/profil">
+    <PageLayout title={t("stores.title")} prevLink="/profil">
       {storeQuery.isPending && (
-        <SkeletonGroup label="Memuat toko" className="space-y-4">
+        <SkeletonGroup label={t("stores.loading")} className="space-y-4">
           <SkeletonRows rows={1} media="avatar" />
           <SkeletonRows rows={2} />
         </SkeletonGroup>
@@ -58,7 +60,7 @@ export function StoresPage() {
             loading={storeQuery.isFetching}
             onClick={() => void storeQuery.refetch()}
           >
-            Coba lagi
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -74,7 +76,7 @@ export function StoresPage() {
       )}
       {storeQuery.isSuccess && store === null && (
         <p className="text-sm text-muted-foreground">
-          Belum ada toko untuk akun ini.
+          {t("stores.empty")}
         </p>
       )}
     </PageLayout>

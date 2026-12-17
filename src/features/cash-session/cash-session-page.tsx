@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { format } from "date-fns";
 import { SlidersHorizontal } from "lucide-react";
 import type { DateRange } from "react-day-picker";
@@ -55,7 +57,6 @@ import {
   useCashSession,
 } from "./cash-session-query";
 
-const all = { value: "all", label: "Semua" };
 interface CashSessionFilters {
   status: string;
   branch: string;
@@ -72,12 +73,17 @@ const defaultFilters: CashSessionFilters = {
   dateRange: undefined,
 };
 
-function cashDifference(session: CashSession) {
+function cashDifference(
+  t: TFunction,
+  session: CashSession,
+) {
   if (session.closing_cash == null) return undefined;
   const difference = session.closing_cash - session.expected_cash;
   if (difference === 0) return undefined;
-  const label = difference < 0 ? "kurang" : "lebih";
-  return `Uang ${label} ${formatCurrency(Math.abs(difference))}`;
+  const amount = formatCurrency(Math.abs(difference));
+  return difference < 0
+    ? t("cashSession.cashShort", { amount })
+    : t("cashSession.cashOver", { amount });
 }
 
 function ShiftTransactionRow({
@@ -87,6 +93,7 @@ function ShiftTransactionRow({
   transaction: CashSessionReportTransaction;
   username?: string;
 }) {
+  const { t } = useTranslation();
   const { id_trx, date, total, status, payment_method } = transaction;
   const needsMethod =
     !payment_method && status.trim().toLowerCase() !== "pending";
@@ -97,7 +104,7 @@ function ShiftTransactionRow({
     meta: { toast: false },
   });
   const method = payment_method || detail.data?.paymentMethod || "";
-  const names: Record<string, string> = { cash: "Tunai", qris: "QRIS" };
+  const names: Record<string, string> = { cash: t("cashSession.cashMethod"), qris: "QRIS" };
   const methodLabel = names[method.toLowerCase()] ?? method;
 
   return (
@@ -138,21 +145,23 @@ function CashSessionFilterDrawer({
   cashiers?: ComboboxOption[];
   cashiersLoading: boolean;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
+  const all = { value: "all", label: t("common.all") };
   const fields = [
     {
       key: "status",
-      label: "Status shift",
+      label: t("cashSession.filter.status"),
       options: [
-        { value: "open", label: "Terbuka" },
-        { value: "closed", label: "Selesai" },
+        { value: "open", label: t("cashSession.statusOpen") },
+        { value: "closed", label: t("cashSession.statusClosed") },
       ],
     },
-    { key: "shift", label: "Shift", options: shifts },
-    { key: "branch", label: "Cabang", options: branches },
-    { key: "cashier", label: "Kasir", options: cashiers },
+    { key: "shift", label: t("cashSession.filter.shift"), options: shifts },
+    { key: "branch", label: t("cashSession.filter.branch"), options: branches },
+    { key: "cashier", label: t("cashSession.filter.cashier"), options: cashiers },
   ] as const;
   const visibleFields = fields.filter(({ options }) => options !== undefined);
   const active =
@@ -177,7 +186,7 @@ function CashSessionFilterDrawer({
           size="icon-lg"
           className="relative"
           aria-label={
-            active ? "Filter riwayat, filter aktif" : "Filter riwayat"
+            active ? t("cashSession.filter.activeAria") : t("cashSession.filter.aria")
           }
         >
           <SlidersHorizontal aria-hidden="true" />
@@ -188,12 +197,12 @@ function CashSessionFilterDrawer({
       </DrawerTrigger>
       <DrawerContent aria-describedby={undefined}>
         <DrawerHeader>
-          <DrawerTitle>Filter riwayat shift</DrawerTitle>
+          <DrawerTitle>{t("cashSession.filter.title")}</DrawerTitle>
         </DrawerHeader>
         <DrawerBody className="space-y-5">
           <div className="space-y-2">
             <label htmlFor={`${id}-date-range`} className="text-sm font-medium">
-              Rentang tanggal
+              {t("cashSession.filter.dateRange")}
             </label>
             <DatePickerRange
               type="modal"
@@ -210,7 +219,7 @@ function CashSessionFilterDrawer({
                 {label}
               </label>
               {key === "cashier" && cashiersLoading ? (
-                <SkeletonGroup label="Memuat kasir">
+                <SkeletonGroup label={t("cashSession.loadingCashiers")}>
                   <Skeleton className="h-10 w-full" />
                 </SkeletonGroup>
               ) : (
@@ -235,7 +244,7 @@ function CashSessionFilterDrawer({
                 variant="outline"
                 onClick={() => setDraft(defaultFilters)}
               >
-                Reset filter
+                {t("cashSession.filter.reset")}
               </Button>
             )}
             <Button
@@ -245,7 +254,7 @@ function CashSessionFilterDrawer({
                 setOpen(false);
               }}
             >
-              Simpan
+              {t("common.save")}
             </Button>
           </div>
         </DrawerFooter>
@@ -261,6 +270,7 @@ export function CashSessionPage({
   close?: boolean;
   initialSessionId?: string;
 }) {
+  const { t } = useTranslation();
   const account = useAuthStore((state) => state.session?.account);
   const adminBranchId = useAuthStore((state) => getAdminBranch(state.session)?.id);
   const scopedBranchId = getBranchFilterId(adminBranchId);
@@ -305,7 +315,7 @@ export function CashSessionPage({
     queryKey: ["cash-session", "report", ...scope, adminBranchId, selected],
     queryFn: async ({ signal }) => {
       const data = await fetchCashSessionReport(selected!, signal);
-      if (scopedBranchId && data.session.branch_id !== scopedBranchId) throw new Error("Shift ini berasal dari cabang lain.");
+      if (scopedBranchId && data.session.branch_id !== scopedBranchId) throw new Error(t("cashSession.otherBranchError"));
       return data;
     },
     enabled: !!selected && !!current.data?.use_session,
@@ -328,7 +338,7 @@ export function CashSessionPage({
       ),
     onSuccess: () => {
       setForce(false);
-      toast.success("Shift ditutup.");
+      toast.success(t("cashSession.closedSuccess"));
     },
     onSettled: () => {
       refreshCashSessionData(queryClient);
@@ -339,7 +349,7 @@ export function CashSessionPage({
 
   const session = report.data?.session;
   const sessionDifference =
-    session?.status === "closed" ? cashDifference(session) : undefined;
+    session?.status === "closed" ? cashDifference(t, session) : undefined;
   const sessionOpenNotes = session?.notes.trim();
   const sessionCloseNotes =
     session?.status === "closed" ? session.close_notes.trim() : "";
@@ -348,7 +358,7 @@ export function CashSessionPage({
     branches.find((branch) => branch.id === id)?.name || id;
 
   return (
-    <PageLayout title="Shift" prevLink={admin ? "/" : "/profil"}>
+    <PageLayout title={t("cashSession.title")} prevLink={admin ? "/" : "/profil"}>
       <div className="space-y-4">
         <CashSessionControl
           returnToClose={close}
@@ -356,14 +366,14 @@ export function CashSessionPage({
         />
         {current.data?.use_session === false && (
           <p className="text-sm text-muted-foreground">
-            Toko ini menggunakan mode Tanpa Shift.
+            {t("cashSession.noShiftMode")}
           </p>
         )}
         {current.data?.use_session && (
           <section className="space-y-3" aria-labelledby="cash-session-history">
             <div className="flex items-center justify-between gap-3">
               <h2 id="cash-session-history" className="font-semibold">
-                Riwayat shift
+                {t("cashSession.historyTitle")}
               </h2>
               <div className="flex shrink-0 items-center gap-2">
                 <CashSessionExportDrawer />
@@ -394,7 +404,7 @@ export function CashSessionPage({
               </div>
             </div>
             {list.isPending && (
-              <SkeletonGroup label="Memuat riwayat shift">
+              <SkeletonGroup label={t("cashSession.loadingHistory")}>
                 <SkeletonRows rows={4} />
               </SkeletonGroup>
             )}
@@ -409,7 +419,7 @@ export function CashSessionPage({
                   loading={list.isFetching}
                   onClick={() => void list.refetch()}
                 >
-                  Coba lagi
+                  {t("common.retry")}
                 </Button>
               </div>
             )}
@@ -425,7 +435,7 @@ export function CashSessionPage({
                       <span className="flex items-start justify-between gap-3">
                         <span className="min-w-0">
                           <span className="block break-words text-sm font-semibold">
-                            Shift {row.shift_title}
+                            {t("cashSession.shiftName", { title: row.shift_title })}
                           </span>
                           <span className="mt-1 block text-xs text-muted-foreground">
                             {row.shift_date}
@@ -435,8 +445,8 @@ export function CashSessionPage({
                           tone={row.status === "open" ? "ready" : "neutral"}
                           className="max-w-[55%] shrink-0 wrap-anywhere text-right"
                         >
-                          {row.status === "open" && "Terbuka"}
-                          {row.status === "closed" && "Selesai"}
+                          {row.status === "open" && t("cashSession.statusOpen")}
+                          {row.status === "closed" && t("cashSession.statusClosed")}
                           {row.status === "closed" &&
                             row.close_type === "force" &&
                             row.closed_by_name.trim() &&
@@ -445,7 +455,7 @@ export function CashSessionPage({
                       </span>
                       <span className="block text-sm font-medium tabular-nums">
                         {row.status === "closed"
-                          ? cashDifference(row)
+                          ? cashDifference(t, row)
                           : formatCurrency(row.omzet)}
                       </span>
                       <span className="block break-words border-t pt-2 text-xs text-muted-foreground">
@@ -458,7 +468,7 @@ export function CashSessionPage({
             )}
             {list.isSuccess && list.data.sessions.length === 0 && (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                Belum ada shift yang sesuai.
+                {t("cashSession.emptyHistory")}
               </p>
             )}
           </section>
@@ -480,7 +490,7 @@ export function CashSessionPage({
           aria-describedby={session ? detailDescriptionId : undefined}
         >
           <DrawerHeader>
-            <DrawerTitle>{force ? "Tutup shift" : "Detail shift"}</DrawerTitle>
+            <DrawerTitle>{force ? t("cashSession.closeShiftTitle") : t("cashSession.detailTitle")}</DrawerTitle>
             {session && (
               <DrawerDescription id={detailDescriptionId}>
                 {session.shift_title} ({session.shift_date})
@@ -489,7 +499,7 @@ export function CashSessionPage({
           </DrawerHeader>
           <DrawerBody className="space-y-4 text-sm">
             {report.isPending && (
-              <SkeletonGroup label="Memuat detail shift">
+              <SkeletonGroup label={t("cashSession.loadingDetail")}>
                 <SkeletonRows />
               </SkeletonGroup>
             )}
@@ -504,7 +514,7 @@ export function CashSessionPage({
                   loading={report.isFetching}
                   onClick={() => void report.refetch()}
                 >
-                  Coba lagi
+                  {t("common.retry")}
                 </Button>
               </div>
             )}
@@ -534,7 +544,7 @@ export function CashSessionPage({
                     }}
                   >
                     <label className="grid gap-2 font-medium">
-                      Uang tunai di laci (opsional)
+                      {t("cashSession.drawerCashOptional")}
                       <InputNominal
                         value={closingCash}
                         onValueChange={setClosingCash}
@@ -542,7 +552,7 @@ export function CashSessionPage({
                       />
                     </label>
                     <label className="grid gap-2 font-medium">
-                      Alasan penutupan
+                      {t("cashSession.closeReason")}
                       <Textarea
                         value={closeNotes}
                         onChange={(event) =>
@@ -563,21 +573,21 @@ export function CashSessionPage({
                     {session.status === "closed" && (
                       <dl className="bento-surface space-y-2 p-3">
                         <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                          <dt>Saldo tutup buku</dt>
+                          <dt>{t("cashSession.closingBalance")}</dt>
                           <dd className="font-medium tabular-nums">
                             {session.closing_cash == null
-                              ? "Tidak dicatat"
+                              ? t("cashSession.notRecorded")
                               : formatCurrency(session.closing_cash)}
                           </dd>
                         </div>
                         {sessionDifference && (
                           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t pt-2">
-                            <dt>Selisih</dt>
+                            <dt>{t("cashSession.difference")}</dt>
                             <dd className="font-medium tabular-nums">
                               {sessionDifference}
                               {session.difference_exceeded && (
                                 <span className="block text-xs text-destructive">
-                                  Di luar toleransi
+                                  {t("cashSession.outOfTolerance")}
                                 </span>
                               )}
                             </dd>
@@ -587,7 +597,7 @@ export function CashSessionPage({
                     )}
                     {sessionOpenNotes && (
                       <section className="bento-surface space-y-1 p-3">
-                        <h3 className="font-medium">Catatan pembukaan</h3>
+                        <h3 className="font-medium">{t("cashSession.openNotes")}</h3>
                         <p className="whitespace-pre-wrap wrap-break-words">
                           {sessionOpenNotes}
                         </p>
@@ -595,7 +605,7 @@ export function CashSessionPage({
                     )}
                     {sessionCloseNotes && (
                       <section className="bento-surface space-y-1 p-3">
-                        <h3 className="font-medium">Catatan penutupan</h3>
+                        <h3 className="font-medium">{t("cashSession.closeNotes")}</h3>
                         <p className="whitespace-pre-wrap wrap-break-words">
                           {sessionCloseNotes}
                         </p>
@@ -603,7 +613,7 @@ export function CashSessionPage({
                     )}
                     {!!report.data?.by_method.length && (
                       <div className="space-y-2">
-                        <h3 className="font-semibold">Metode pembayaran</h3>
+                        <h3 className="font-semibold">{t("cashSession.paymentMethods")}</h3>
                         <ul className="">
                           {report.data.by_method.map(
                             ({ method, count, total }) => (
@@ -623,7 +633,7 @@ export function CashSessionPage({
                     )}
                     {!!report.data?.transactions.length && (
                       <div className="space-y-2">
-                        <h3 className="font-semibold">Transaksi</h3>
+                        <h3 className="font-semibold">{t("cashSession.transactions")}</h3>
                         <ul className="divide-y">
                           {report.data.transactions.map((transaction) => (
                             <ShiftTransactionRow
@@ -649,7 +659,7 @@ export function CashSessionPage({
                   disabled={forceClose.isPending}
                   onClick={() => setForce(false)}
                 >
-                  Kembali
+                  {t("common.back")}
                 </Button>
                 <Button
                   type="submit"
@@ -660,14 +670,14 @@ export function CashSessionPage({
                     !canForceClose || !closeNotes.trim() || forceClose.isPending
                   }
                 >
-                  Tutup Shift
+                  {t("cashSession.closeShiftAction")}
                 </Button>
               </div>
             )}
             {!force && (
               <div className="modal-actions">
                 <DrawerClose asChild>
-                  <Button type="button" variant="outline">Tutup</Button>
+                  <Button type="button" variant="outline">{t("common.close")}</Button>
                 </DrawerClose>
                 {canForceClose && (
                   <Button
@@ -680,7 +690,7 @@ export function CashSessionPage({
                       setForce(true);
                     }}
                   >
-                    Tutup Shift
+                    {t("cashSession.closeShiftAction")}
                   </Button>
                 )}
               </div>

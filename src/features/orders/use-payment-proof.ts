@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import Compressor from "compressorjs";
+import i18n from "@/lib/i18n";
 import { MAX_PAYMENT_PROOF_SIZE } from "./payment-details";
 
 const compressionSteps = [
@@ -55,7 +56,7 @@ export function usePaymentProof() {
     setError("");
     if (!file.type.startsWith("image/")) {
       setReading(false);
-      setError("Pilih file gambar.");
+      setError(i18n.t("cashier.proof.selectImageError"));
       return;
     }
 
@@ -64,7 +65,7 @@ export function usePaymentProof() {
       const compressed = await compressProof(file);
       if (operation.current !== current) return;
       if (!compressed) {
-        setError("Gambar tidak dapat diperkecil hingga di bawah 100 KB. Pilih atau ambil foto lain.");
+        setError(i18n.t("cashier.proof.compressError"));
         return;
       }
       const preview = await new Promise<string>((resolve, reject) => {
@@ -78,7 +79,7 @@ export function usePaymentProof() {
       await image.decode();
       if (operation.current === current) setProof({ file: compressed, preview });
     } catch {
-      if (operation.current === current) setError("Gambar gagal diproses. Pilih atau ambil foto lain.");
+      if (operation.current === current) setError(i18n.t("cashier.proof.processError"));
     } finally {
       if (operation.current === current) setReading(false);
     }

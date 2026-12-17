@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Camera, CircleAlert, ImagePlus, Maximize, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import { ImagePreview } from "@/components/image-input";
@@ -20,6 +21,7 @@ export function PaymentProofField({
   savedProof?: Sale["paymentProof"];
   saveError?: string;
 }) {
+  const { t } = useTranslation();
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const { proof, reading, error, select } = selection;
@@ -35,7 +37,7 @@ export function PaymentProofField({
           disabled={disabled}
           onClick={() => gallery.current?.click()}
         >
-          <ImagePlus aria-hidden="true" /> Galeri
+          <ImagePlus aria-hidden="true" /> {t("cashier.proof.gallery")}
         </Button>
         <Button
           type="button"
@@ -44,14 +46,14 @@ export function PaymentProofField({
           disabled={disabled}
           onClick={() => camera.current?.click()}
         >
-          <Camera aria-hidden="true" /> Kamera
+          <Camera aria-hidden="true" /> {t("cashier.proof.camera")}
         </Button>
         <input
           hidden
           ref={gallery}
           type="file"
           accept="image/*"
-          aria-label="Pilih foto dari galeri"
+          aria-label={t("cashier.proof.galleryAria")}
           onChange={(event) => {
             void select(event.currentTarget.files?.[0]);
             event.currentTarget.value = "";
@@ -63,7 +65,7 @@ export function PaymentProofField({
           type="file"
           accept="image/*"
           capture="environment"
-          aria-label="Ambil foto dari kamera"
+          aria-label={t("cashier.proof.cameraAria")}
           onChange={(event) => {
             void select(event.currentTarget.files?.[0]);
             event.currentTarget.value = "";
@@ -71,7 +73,7 @@ export function PaymentProofField({
         />
       </div>
       {reading && (
-        <SkeletonGroup label="Memuat pratinjau bukti pembayaran">
+        <SkeletonGroup label={t("cashier.proof.loadingPreview")}>
           <Skeleton className="h-52 w-full rounded-lg sm:h-64" />
         </SkeletonGroup>
       )}
@@ -81,22 +83,22 @@ export function PaymentProofField({
             <div className="relative">
               <ImagePreview
                 src={preview}
-                label="Pratinjau bukti pembayaran"
+                label={t("cashier.proof.previewTitle")}
               />
               <DialogTrigger asChild>
                 <Button type="button" variant="outline" size="sm" className="absolute top-3 right-3" disabled={disabled}>
-                  <Maximize aria-hidden="true" /> Lihat pratinjau
+                  <Maximize aria-hidden="true" /> {t("cashier.proof.viewPreview")}
                 </Button>
               </DialogTrigger>
             </div>
             <DialogContent wide className="sm:max-w-2xl" aria-describedby={undefined}>
               <DialogHeader>
-                <DialogTitle>Pratinjau bukti pembayaran</DialogTitle>
+                <DialogTitle>{t("cashier.proof.previewTitle")}</DialogTitle>
               </DialogHeader>
               <DialogBody>
                 <img
                   src={preview}
-                  alt="Bukti pembayaran"
+                  alt={t("sales.paymentEditor.proofTitle")}
                   className="mx-auto block h-auto max-h-[65dvh] max-w-full rounded-lg object-contain"
                 />
               </DialogBody>
@@ -105,14 +107,14 @@ export function PaymentProofField({
           {proof && (
             <figcaption className="flex items-start gap-2 border-t bg-warning px-3 py-2 text-sm text-warning-foreground">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 fill-warning-indicator text-status-icon-foreground" aria-hidden="true" />
-              Periksa bukti pembayaran sebelum menyimpan.
+              {t("cashier.proof.checkBeforeSaving")}
             </figcaption>
           )}
         </figure>
       )}
       {!reading && !preview && savedProof && (
         <a href={savedProof.url} target="_blank" rel="noopener noreferrer" className="block text-link underline">
-          {savedProof.name ?? "Buka bukti pembayaran"}
+          {savedProof.name ?? t("sales.detail.openProof")}
         </a>
       )}
       {(error || saveError) && (
@@ -131,6 +133,7 @@ export function PaymentProof({ busy, saveError, required, onFinish }: {
   required: boolean;
   onFinish: (file?: File, preview?: string) => void;
 }) {
+  const { t } = useTranslation();
   const selection = usePaymentProof();
   const { proof, reading } = selection;
   return (
@@ -142,7 +145,7 @@ export function PaymentProof({ busy, saveError, required, onFinish }: {
         <div className="modal-actions">
           <DrawerClose asChild>
             <Button type="button" variant="outline" disabled={busy}>
-              Batal
+              {t("common.cancel")}
             </Button>
           </DrawerClose>
           <Button
@@ -151,7 +154,7 @@ export function PaymentProof({ busy, saveError, required, onFinish }: {
             disabled={(required && !proof) || reading}
             onClick={() => onFinish(proof?.file, proof?.preview)}
           >
-            Selesai
+            {t("common.done")}
           </Button>
         </div>
       </DrawerFooter>

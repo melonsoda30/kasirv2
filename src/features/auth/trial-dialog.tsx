@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,6 +24,7 @@ export function TrialDialog({
   message?: string;
   submessage?: string;
 }) {
+  const { t } = useTranslation();
   const limitReached = reason === "limit";
   const canSubscribe = useAuthStore((state) => isAdminAccount(state.session?.account));
 
@@ -36,23 +38,23 @@ export function TrialDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {limitReached ? "Trial habis" : "Tidak bisa menambah pengguna"}
+            {limitReached ? t("subscription.trial.limitTitle") : t("subscription.trial.addUserTitle")}
           </DialogTitle>
           <DialogDescription>
             {message ||
               (limitReached
-                ? "Aktifkan langganan untuk melanjutkan menggunakan aplikasi."
-                : "Akun trial tidak dapat menambah pengguna.")}
+                ? t("subscription.trial.limitDesc")
+                : t("subscription.trial.addUserDesc"))}
             {submessage && <span className="mt-1 block">{submessage}</span>}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            Tutup
+            {t("common.close")}
           </Button>
           {limitReached && canSubscribe && (
             <Button asChild>
-              <Link to="/langganan" ignoreBlocker onClick={onClose}>Berlangganan</Link>
+              <Link to="/langganan" ignoreBlocker onClick={onClose}>{t("subscription.trial.subscribe")}</Link>
             </Button>
           )}
         </DialogFooter>

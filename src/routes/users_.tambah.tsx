@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/users_/tambah")({
 });
 
 function AddUserPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const change = useChangeUser();
@@ -35,19 +37,19 @@ function AddUserPage() {
   }
 
   return (
-    <PageLayout title="Tambah pengguna" prevLink="/users">
+    <PageLayout title={t("users.addTitle")} prevLink="/users">
       {!billing && <UserForm change={change} close={close} onPayment={(payment, userId) => setBilling({ payment, userId })} />}
       {payment && (
         <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{activated ? "Pembayaran selesai" : "Pembayaran pengguna"}</DialogTitle>
+              <DialogTitle>{activated ? t("users.payment.doneTitle") : t("users.payment.title")}</DialogTitle>
               <DialogDescription>
-                {activated ? "Akun pengguna sudah aktif." : "Pengguna berhasil ditambahkan. Selesaikan pembayaran untuk mengaktifkan akun."}
+                {activated ? t("users.payment.doneDesc") : t("users.payment.pendingDesc")}
               </DialogDescription>
             </DialogHeader>
             {activated && (
-              <DialogFooter><Button type="button" onClick={close}>Selesai</Button></DialogFooter>
+              <DialogFooter><Button type="button" onClick={close}>{t("common.done")}</Button></DialogFooter>
             )}
             {!activated && cashierStatus.isError && (
               <DialogBody><p role="alert" className="text-destructive">{cashierStatus.error.message}</p></DialogBody>

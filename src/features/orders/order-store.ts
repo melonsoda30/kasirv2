@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import i18n from '@/lib/i18n'
 import type { Product } from '../products/sample-products'
 import { getProductPricing } from '../products/product-pricing'
 import { availableProductStock } from '../products/product-stock'
@@ -89,14 +90,14 @@ export const useOrderStore = create<OrderState>()(persist((set, get) => ({
   setQuantity: (product, quantity) => {
     const state = get()
     const active = state.orders.find((order) => order.id === state.activeId)
-    if (!Number.isSafeInteger(quantity) || quantity < 0) return 'Jumlah harus berupa bilangan bulat.'
-    if (!active && (state.orders.length || quantity === 0)) return 'Pilih pesanan terlebih dahulu.'
+    if (!Number.isSafeInteger(quantity) || quantity < 0) return i18n.t('cashier.order.invalidQtyError')
+    if (!active && (state.orders.length || quantity === 0)) return i18n.t('cashier.order.selectOrderFirstError')
     const key = productKey(product)
     const existing = active?.items.find((item) => item.key === key)
-    if (quantity > (existing?.quantity ?? 0) && (!product.active || availableProductStock(product) <= 0)) return 'Produk sedang tidak tersedia.'
+    if (quantity > (existing?.quantity ?? 0) && (!product.active || availableProductStock(product) <= 0)) return i18n.t('cashier.order.productUnavailableError')
     const reserved = state.orders.filter((order) => order.id !== active?.id)
       .reduce((sum, order) => sum + order.items.reduce((count, item) => count + (item.key === key ? item.quantity : 0), 0), 0)
-    if (quantity > 0 && quantity >= (existing?.quantity ?? 0) && quantity > availableProductStock(product, reserved)) return 'Jumlah melebihi stok yang tersedia untuk pesanan ini.'
+    if (quantity > 0 && quantity >= (existing?.quantity ?? 0) && quantity > availableProductStock(product, reserved)) return i18n.t('cashier.order.exceedsStockError')
     const line: OrderLine = { key, product, quantity, unitPrice: getProductPricing(product).finalPrice }
     if (!active) {
       const id = crypto.randomUUID()
@@ -111,7 +112,7 @@ export const useOrderStore = create<OrderState>()(persist((set, get) => ({
     return null
   },
   addItem: (product, quantity) => {
-    if (!Number.isSafeInteger(quantity) || quantity <= 0) return 'Jumlah minimal 1.'
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) return i18n.t('cashier.order.minQtyError')
     const active = get().orders.find((order) => order.id === get().activeId)
     const existing = active?.items.find((item) => item.key === productKey(product))?.quantity ?? 0
     return get().setQuantity(product, existing + quantity)

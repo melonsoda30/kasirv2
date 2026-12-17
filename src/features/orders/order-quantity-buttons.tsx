@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { availableProductStock } from '@/features/products/product-stock'
@@ -42,16 +43,17 @@ export function QuantityStepButton({ delta, label, disabled, onClick }: {
 export function QuantityButtons({ title, quantity, canIncrease, disabled, onChange }: {
   title: string; quantity: number; canIncrease: boolean; disabled?: boolean; onChange: (delta: number) => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="inline-flex max-w-full shrink-0 items-center gap-1">
-      <QuantityStepButton delta={-1} label={`Kurangi ${title}`} disabled={disabled} onClick={() => onChange(-1)} />
+      <QuantityStepButton delta={-1} label={t('cashier.order.decreaseItemAria', { title })} disabled={disabled} onClick={() => onChange(-1)} />
       <span
         className="flex h-11 min-w-7 items-center justify-center rounded-lg border border-input px-0.5 text-center text-sm leading-tight tabular-nums wrap-anywhere @max-[8rem]:h-9 @max-[8rem]:min-w-6 @min-[26rem]:h-12 dark:bg-input/30"
         aria-live="polite"
       >
         {quantity}
       </span>
-      <QuantityStepButton delta={1} label={`Tambah ${title}`} disabled={disabled || !canIncrease} onClick={() => onChange(1)} />
+      <QuantityStepButton delta={1} label={t('cashier.order.increaseItemAria', { title })} disabled={disabled || !canIncrease} onClick={() => onChange(1)} />
     </div>
   )
 }

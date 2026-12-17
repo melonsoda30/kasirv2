@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { CalendarDays } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 import { id as indonesia } from "react-day-picker/locale";
@@ -38,9 +39,11 @@ export function DatePickerRange({
   value,
   onChange,
   disabled = false,
-  placeholder = "Semua tanggal",
+  placeholder,
   dialog,
 }: DatePickerRangeProps) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t("common.allDates");
   const [internalOpen, setOpen] = useState(false);
   const [pendingRange, setPendingRange] = useState<DateRange>();
   const controlledDialog = type === "modal" ? dialog : undefined;
@@ -63,7 +66,7 @@ export function DatePickerRange({
       className="w-full min-w-0 justify-start text-left text-base font-normal whitespace-normal"
     >
       <CalendarDays aria-hidden="true" />
-      {value?.from ? formatDateRange(value) : placeholder}
+      {value?.from ? formatDateRange(value) : resolvedPlaceholder}
     </Button>
   );
 
@@ -102,20 +105,20 @@ export function DatePickerRange({
           } : undefined}
         >
           <DialogHeader>
-            <DialogTitle>Pilih rentang tanggal</DialogTitle>
+            <DialogTitle>{t("common.selectDateRange")}</DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-3">
             <dl aria-live="polite" className="grid grid-cols-2 gap-4 border-b pb-3">
               <div className="space-y-1">
-                <dt className="text-xs text-muted-foreground">Tanggal mulai</dt>
+                <dt className="text-xs text-muted-foreground">{t("common.startDate")}</dt>
                 <dd className="text-sm font-medium">
-                  {draft?.from ? formatDate(draft.from) : "Pilih tanggal"}
+                  {draft?.from ? formatDate(draft.from) : t("common.selectDate")}
                 </dd>
               </div>
               <div className="space-y-1">
-                <dt className="text-xs text-muted-foreground">Tanggal selesai</dt>
+                <dt className="text-xs text-muted-foreground">{t("common.endDate")}</dt>
                 <dd className="text-sm font-medium">
-                  {draft?.to ? formatDate(draft.to) : "Pilih tanggal"}
+                  {draft?.to ? formatDate(draft.to) : t("common.selectDate")}
                 </dd>
               </div>
             </dl>
@@ -123,7 +126,7 @@ export function DatePickerRange({
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">Batal</Button>
+              <Button type="button" variant="outline">{t("common.cancel")}</Button>
             </DialogClose>
             <Button
               type="button"
@@ -134,7 +137,7 @@ export function DatePickerRange({
                 handleOpenChange(false);
               }}
             >
-              Hapus pilihan
+              {t("common.clearSelection")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -146,7 +149,7 @@ export function DatePickerRange({
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
         align="start"
-        aria-label="Pilih rentang tanggal"
+        aria-label={t("common.selectDateRange")}
         className="w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-2"
       >
         {picker}

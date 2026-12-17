@@ -1,5 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { adminTranslations } from "./i18n-admin";
+import { cashierTranslations } from "./i18n-cashier";
 
 const LANGUAGE_STORAGE_KEY = "kasirv2.language";
 
@@ -50,6 +52,8 @@ export async function setAppLanguage(language: AppLanguage) {
 const resources = {
   id: {
     translation: {
+      ...adminTranslations.id,
+      ...cashierTranslations.id,
       login: {
         subtitle: "Masuk untuk mulai mengelola bisnis Anda hari ini.",
         usernameLabel: "Username",
@@ -419,6 +423,8 @@ const resources = {
   },
   en: {
     translation: {
+      ...adminTranslations.en,
+      ...cashierTranslations.en,
       login: {
         subtitle: "Sign in to start managing your business today.",
         usernameLabel: "Username",
@@ -788,6 +794,8 @@ const resources = {
   },
   ja: {
     translation: {
+      ...adminTranslations.ja,
+      ...cashierTranslations.ja,
       login: {
         subtitle: "ログインして今日のビジネス管理を始めましょう。",
         usernameLabel: "ユーザー名",
@@ -1157,6 +1165,8 @@ const resources = {
   },
   zh: {
     translation: {
+      ...adminTranslations.zh,
+      ...cashierTranslations.zh,
       login: {
         subtitle: "登录以开始管理您今天的业务。",
         usernameLabel: "用户名",

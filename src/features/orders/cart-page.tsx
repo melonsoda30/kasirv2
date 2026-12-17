@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { PageLayout } from "@/components/page-layout";
@@ -66,6 +67,7 @@ const queueDateTime = new Intl.DateTimeFormat("id-ID", {
 });
 
 export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const account = useAuthStore((state) => state.session?.account);
   const draftOwner = useAuthStore((state) => orderOwner(state.session));
@@ -149,7 +151,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
     void fetchNextPage({ cancelRefetch: false });
   }, [fetchNextPage]);
   const orderPath = isCashier ? "/" : "/order";
-  const title = isCashier ? "Antrean" : "Cart";
+  const title = isCashier ? t("cashier.cart.queueTitle") : t("cashier.cart.cartTitle");
   const headerAction = isCashier && !isAdmin ? (
     <CashSessionControl presentation="popover" />
   ) : undefined;
@@ -213,7 +215,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
       <div className="space-y-4">
         <div className="bento-surface flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <h2 className="text-sm font-semibold">
-            Antrean pesanan
+            {t("cashier.cart.queueHeading")}
             {showQueue &&
               !queue.hasNextPage &&
               (!sessionId || sessionReport.isSuccess) &&
@@ -223,34 +225,34 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
             <Button asChild size="sm">
               <Link to={orderPath}>
                 {!hasActiveDraft && <Plus aria-hidden="true" />}
-                {hasActiveDraft ? "Lanjutkan pesanan" : "Pesanan baru"}
+                {hasActiveDraft ? t("cashier.cart.continueOrder") : t("cashier.cart.newOrder")}
               </Link>
             </Button>
           )}
         </div>
         {sessionId && (
           <div className="bento-surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-            <p>Pesanan yang belum dibayar untuk tutup buku.</p>
+            <p>{t("cashier.cart.unpaidForCloseBook")}</p>
             <Button asChild variant="outline">
               <Link to="/sesi-kas" search={{ close: true, session: sessionId }}>
-                Kembali ke tutup buku
+                {t("cashier.cart.backToCloseBook")}
               </Link>
             </Button>
           </div>
         )}
         {!branchId && (
           <p role="status" className="text-sm text-muted-foreground">
-            Cabang akun belum tersedia.
+            {t("users.form.branchUnavailable")}
           </p>
         )}
         {branchId && queueLoading && (
-          <SkeletonGroup label="Memuat antrean pesanan">
+          <SkeletonGroup label={t("cashier.cart.loadingQueue")}>
             <SkeletonRows className="gap-3" />
           </SkeletonGroup>
         )}
         {branchId && !queueLoading && queueError && (
           <div className="flex items-center justify-between gap-3 text-sm">
-            <p role="alert">Gagal memuat antrean pesanan.</p>
+            <p role="alert">{t("cashier.cart.loadError")}</p>
             <Button
               type="button"
               variant="outline"
@@ -258,7 +260,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
               loading={queue.isFetching}
               onClick={invalidCursor ? restartQueue : () => void queue.refetch()}
             >
-              {invalidCursor ? "Muat dari awal" : "Coba lagi"}
+              {invalidCursor ? t("sales.pagination.loadFromStart") : t("common.retry")}
             </Button>
           </div>
         )}
@@ -266,8 +268,8 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
           <div className="space-y-2 text-sm">
             <p role="alert">
               {sessionReport.isError
-                ? "Pesanan untuk shift ini belum bisa diperiksa."
-                : "Shift ini sudah tidak aktif."}
+                ? t("cashier.cart.shiftOrdersCheckError")
+                : t("cashier.cart.shiftInactive")}
             </p>
             {sessionReport.isError && (
               <Button
@@ -275,7 +277,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                 variant="outline"
                 onClick={() => void sessionReport.refetch()}
               >
-                Coba lagi
+                {t("common.retry")}
               </Button>
             )}
           </div>
@@ -284,10 +286,10 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
           <ul className="space-y-3">
             {visibleQueue.map((sale, index) => {
               const order = pendingOrderDraft(sale);
-              const queueNumber = `Antrean #${index + 1}`;
+              const queueNumber = t("cashier.cart.queueNumber", { number: index + 1 });
               const date = new Date(sale.occurredAt);
               const dateTime = Number.isNaN(date.getTime())
-                ? "Tanggal dan jam tidak tersedia"
+                ? t("cashier.cart.dateTimeUnavailable")
                 : `${queueDateTime.format(date)} WIB`;
               const productBranch = sale.branchId ?? branchId;
               const modifying =
@@ -322,7 +324,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                             {queueNumber} · {order.name}
                           </span>
                           <span className="mt-1 block text-xs text-muted-foreground">
-                            {dateTime} · {itemCount} item
+                            {dateTime} · {t("cashier.order.itemCount", { count: itemCount })}
                           </span>
                         </span>
                         <span className="shrink-0 text-sm font-semibold tabular-nums">
@@ -340,14 +342,14 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                       }}
                     >
                       <DrawerHeader>
-                        <DrawerTitle>Detail pesanan</DrawerTitle>
+                        <DrawerTitle>{t("cashier.cart.orderDetailTitle")}</DrawerTitle>
                         <DrawerDescription>
                           {queueNumber} · {order.name} · {dateTime}
                         </DrawerDescription>
                       </DrawerHeader>
                       <DrawerBody>
                         {detail.isPending && (
-                          <SkeletonGroup label="Memuat detail pesanan">
+                          <SkeletonGroup label={t("cashier.cart.loadingDetail")}>
                             <SkeletonRows rows={2} media="thumbnail" />
                           </SkeletonGroup>
                         )}
@@ -360,7 +362,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                               size="sm"
                               onClick={() => void detail.refetch()}
                             >
-                              Coba lagi
+                              {t("common.retry")}
                             </Button>
                           </div>
                         )}
@@ -369,7 +371,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                             role="status"
                             className="py-3 text-muted-foreground"
                           >
-                            Pesanan ini sudah tidak bisa diedit.
+                            {t("cashier.cart.orderNotEditable")}
                           </p>
                         )}
                         <ul className="divide-y">
@@ -438,12 +440,12 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                               variant="outline"
                               disabled={modifying}
                             >
-                              Tutup
+                              {t("common.close")}
                             </Button>
                           </DrawerClose>
                           {(modifying || !editable) && (
                             <Button type="button" disabled>
-                              Tambah produk
+                              {t("cashier.order.addProduct")}
                             </Button>
                           )}
                           {!modifying && editable && (
@@ -452,7 +454,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                                 to={orderPath}
                                 search={{ edit: sale.id, session: sessionId }}
                               >
-                                <Plus aria-hidden="true" /> Tambah produk
+                                <Plus aria-hidden="true" /> {t("cashier.order.addProduct")}
                               </Link>
                             </Button>
                           )}
@@ -473,18 +475,18 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                       disabled={modifying}
                       onClick={() => openCancel(sale.id)}
                     >
-                      <Trash2 aria-hidden="true" /> Batalkan pesanan
+                      <Trash2 aria-hidden="true" /> {t("cashier.cart.cancelOrder")}
                     </Button>
                     <Button asChild={!modifying} disabled={modifying}>
                       {modifying ? (
-                        "Bayar"
+                        t("cashier.payment.payButton")
                       ) : (
                         <Link
                           to="/payment/$orderId"
                           params={{ orderId: sale.id }}
                           search={{ pending: true, session: sessionId }}
                         >
-                          Bayar
+                          {t("cashier.payment.payButton")}
                         </Link>
                       )}
                     </Button>
@@ -501,12 +503,12 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
             failed={queue.isFetchNextPageError}
             loadMore={loadMore}
             restart={invalidCursor ? restartQueue : undefined}
-            itemLabel="pesanan"
+            itemLabel={t("cashier.cart.ordersItemLabel")}
           />
         )}
         {showQueue && !queue.hasNextPage && visibleQueue.length === 0 && (
           <p className="py-5 text-center text-sm text-muted-foreground">
-            Belum ada antrean pesanan.
+            {t("cashier.cart.emptyQueue")}
           </p>
         )}
       </div>
@@ -520,13 +522,13 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
           <DialogHeader>
             <DialogTitle>
               {cancellation?.lastItem
-                ? "Hapus produk terakhir?"
-                : "Batalkan pesanan?"}
+                ? t("cashier.order.removeLastItemTitle")
+                : t("cashier.cart.cancelConfirmTitle")}
             </DialogTitle>
             <DialogDescription>
               {cancellation?.lastItem
-                ? "Menghapus produk terakhir akan menghapus pesanan ini dari antrean."
-                : `Pesanan ${cancelId} akan dibatalkan dan stok produknya dikembalikan.`}
+                ? t("cashier.order.removeLastItemDesc")
+                : t("cashier.cart.cancelConfirmDesc", { id: cancelId })}
             </DialogDescription>
           </DialogHeader>
           {cancelPending.isError && (
@@ -541,7 +543,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
               disabled={cancelPending.isPending}
               onClick={() => setCancellation(null)}
             >
-              Kembali
+              {t("common.back")}
             </Button>
             <Button
               type="button"
@@ -555,7 +557,7 @@ export function CartPage({ sessionId: requestedSessionId }: { sessionId?: string
                   });
               }}
             >
-              Batalkan pesanan
+              {t("cashier.cart.cancelOrder")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { UserRoundCheck, UserRoundX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,12 +14,14 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const change = useChangeUser();
   const deactivating = user.user_status === "active";
   const licenseActive = hasActiveUserLicense(user);
   const directStatusChange = deactivating || licenseActive;
-  const label = deactivating ? "Nonaktifkan" : "Aktifkan";
+  const label = deactivating ? t("common.deactivate") : t("common.activate");
+  const actionAria = deactivating ? t("users.status.deactivateAria") : t("users.status.activateAria");
   const StatusIcon = deactivating ? UserRoundX : UserRoundCheck;
   const name = userDisplayName(user);
   const activated = cashierStatus.data?.status === "active";
@@ -40,23 +43,23 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
   return (
     <Dialog open={open} onOpenChange={openDialog}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="icon" aria-label={`${label} pengguna`} title={`${label} pengguna`}>
+        <Button type="button" variant="outline" size="icon" aria-label={actionAria} title={actionAria}>
           <StatusIcon aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent closeDisabled={change.isPending}>
         <DialogHeader>
           <DialogTitle>
-            {deactivating && "Nonaktifkan pengguna?"}
-            {!deactivating && licenseActive && "Aktifkan pengguna?"}
-            {!directStatusChange && activated && "Pembayaran selesai"}
-            {!directStatusChange && !activated && "Tagihan pengguna"}
+            {deactivating && t("users.status.deactivateConfirmTitle")}
+            {!deactivating && licenseActive && t("users.status.activateConfirmTitle")}
+            {!directStatusChange && activated && t("users.payment.doneTitle")}
+            {!directStatusChange && !activated && t("users.status.billingTitle")}
           </DialogTitle>
           <DialogDescription>
-            {deactivating && `${name} akan kehilangan akses login.`}
-            {!deactivating && licenseActive && `${name} akan dapat login kembali.`}
-            {!directStatusChange && activated && `Akun ${name} sudah aktif.`}
-            {!directStatusChange && !activated && (statusMessage || `Pembayaran untuk mengaktifkan akun ${name}.`)}
+            {deactivating && t("users.status.deactivateDesc", { name })}
+            {!deactivating && licenseActive && t("users.status.activateDesc", { name })}
+            {!directStatusChange && activated && t("users.status.activatedDesc", { name })}
+            {!directStatusChange && !activated && (statusMessage || t("users.status.billingDesc", { name }))}
           </DialogDescription>
         </DialogHeader>
         {change.error && (
@@ -64,7 +67,7 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
         )}
         {directStatusChange && (
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={change.isPending} onClick={() => setOpen(false)}>Batal</Button>
+            <Button type="button" variant="outline" disabled={change.isPending} onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
             <Button type="button" variant={deactivating ? "destructive" : "default"} loading={change.isPending}
               onClick={() => {
                 if (change.isPending) return;
@@ -77,16 +80,16 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
           </DialogFooter>
         )}
         {!directStatusChange && activated && (
-          <DialogFooter><Button type="button" onClick={() => openDialog(false)}>Selesai</Button></DialogFooter>
+          <DialogFooter><Button type="button" onClick={() => openDialog(false)}>{t("common.done")}</Button></DialogFooter>
         )}
         {!directStatusChange && !activated && !payment && cashierStatus.isFetching && (
-          <DialogBody><p role="status">Memuat tagihan pengguna…</p></DialogBody>
+          <DialogBody><p role="status">{t("users.status.loadingBilling")}</p></DialogBody>
         )}
         {!directStatusChange && !activated && !payment && !cashierStatus.isFetching && cashierStatus.isError && (
           <>
             <DialogBody><p role="alert" className="text-destructive">{cashierStatus.error.message}</p></DialogBody>
             <DialogFooter>
-              <Button type="button" onClick={() => void cashierStatus.refetch()}>Coba lagi</Button>
+              <Button type="button" onClick={() => void cashierStatus.refetch()}>{t("common.retry")}</Button>
             </DialogFooter>
           </>
         )}
@@ -94,7 +97,7 @@ export function UserStatusDialog({ user, cashierStatus, open, setOpen }: {
           <CashierPaymentDetails payment={payment} close={() => openDialog(false)} />
         )}
         {!directStatusChange && !activated && !cashierStatus.isFetching && cashierStatus.isSuccess && !payment && (
-          <DialogBody><p>Tagihan pembayaran belum tersedia.</p></DialogBody>
+          <DialogBody><p>{t("users.status.billingUnavailable")}</p></DialogBody>
         )}
       </DialogContent>
     </Dialog>

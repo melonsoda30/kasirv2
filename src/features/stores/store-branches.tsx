@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +18,7 @@ type BranchEditor =
   | { type: "delete"; branch: Branch };
 
 export function StoreBranches({ storeId, branches }: { storeId: string; branches: Branch[] }) {
+  const { t } = useTranslation();
   const [editor, setEditor] = useState<BranchEditor | null>(null);
   const [validationError, setValidationError] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
@@ -50,7 +52,7 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get("name") ?? "").trim();
     if (!name) {
-      setValidationError("Isi nama cabang.");
+      setValidationError(t("stores.branches.nameRequired"));
       return;
     }
 
@@ -64,9 +66,9 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
   return (
     <section className="mt-5" aria-labelledby="store-branches-heading">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id="store-branches-heading" className="px-1 text-sm font-semibold text-muted-foreground">Cabang</h2>
+        <h2 id="store-branches-heading" className="px-1 text-sm font-semibold text-muted-foreground">{t("stores.branches.heading")}</h2>
         <Button ref={addButton} type="button" onClick={(event) => openEditor({ type: "add" }, event.currentTarget)}>
-          <Plus aria-hidden="true" /> Tambah cabang
+          <Plus aria-hidden="true" /> {t("stores.branches.addButton")}
         </Button>
       </div>
       {branches.length ? (
@@ -82,12 +84,12 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
                 )}
               </div>
               <Button type="button" variant="outline" size="icon" className="shrink-0"
-                aria-label={`Edit cabang ${branch.name}`}
+                aria-label={t("stores.branches.editAria", { name: branch.name })}
                 onClick={(event) => openEditor({ type: "edit", branch }, event.currentTarget)}>
                 <Pencil aria-hidden="true" />
               </Button>
               <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive hover:text-destructive"
-                aria-label={`Hapus cabang ${branch.name}`}
+                aria-label={t("stores.branches.deleteAria", { name: branch.name })}
                 onClick={(event) => openEditor({ type: "delete", branch }, event.currentTarget)}>
                 <Trash2 aria-hidden="true" />
               </Button>
@@ -95,19 +97,19 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
           ))}
         </ul>
       ) : (
-        <p className="bento-surface p-4 text-sm text-muted-foreground">Belum ada cabang.</p>
+        <p className="bento-surface p-4 text-sm text-muted-foreground">{t("stores.branches.empty")}</p>
       )}
 
       <Drawer open={savingBranch} dismissible={!save.isPending} onOpenChange={(open) => { if (!open) closeEditor(); }}>
         <DrawerContent onCloseAutoFocus={restoreFocus}>
           <DrawerHeader>
-            <DrawerTitle>{editingBranch ? "Edit cabang" : "Tambah cabang"}</DrawerTitle>
-            <DrawerDescription className="sr-only">Form pengelolaan cabang toko.</DrawerDescription>
+            <DrawerTitle>{editingBranch ? t("stores.branches.editTitle") : t("stores.branches.addTitle")}</DrawerTitle>
+            <DrawerDescription className="sr-only">{t("stores.branches.formDesc")}</DrawerDescription>
           </DrawerHeader>
           <form key={editingBranch?.id ?? "new"} id="store-branch-form" onSubmit={submit} className="modal-body">
             <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
               <div className="space-y-2">
-                <label htmlFor="store-branch-name" className="block text-sm font-medium">Nama cabang</label>
+                <label htmlFor="store-branch-name" className="block text-sm font-medium">{t("stores.branches.nameLabel")}</label>
                 <Input id="store-branch-name" name="name" defaultValue={editingBranch?.name} required
                   aria-invalid={!!validationError} onChange={() => setValidationError("")} />
               </div>
@@ -117,8 +119,8 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
             )}
           </form>
           <DrawerFooter actions>
-            <Button type="button" variant="outline" disabled={save.isPending} onClick={closeEditor}>Batal</Button>
-            <Button type="submit" form="store-branch-form" loading={save.isPending}>Simpan</Button>
+            <Button type="button" variant="outline" disabled={save.isPending} onClick={closeEditor}>{t("common.cancel")}</Button>
+            <Button type="submit" form="store-branch-form" loading={save.isPending}>{t("common.save")}</Button>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
@@ -126,18 +128,18 @@ export function StoreBranches({ storeId, branches }: { storeId: string; branches
       <Dialog open={!!deletingBranch} onOpenChange={(open) => { if (!open) closeEditor(); }}>
         <DialogContent role="alertdialog" closeDisabled={save.isPending} onCloseAutoFocus={restoreFocus}>
           <DialogHeader>
-            <DialogTitle>Hapus cabang?</DialogTitle>
-            <DialogDescription>Cabang {deletingBranch?.name} akan dihapus.</DialogDescription>
+            <DialogTitle>{t("stores.branches.deleteConfirmTitle")}</DialogTitle>
+            <DialogDescription>{t("stores.branches.deleteConfirmDesc", { name: deletingBranch?.name })}</DialogDescription>
           </DialogHeader>
           {save.error && (
             <DialogBody><p role="alert" className="text-destructive">{save.error.message}</p></DialogBody>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={save.isPending} onClick={closeEditor}>Batal</Button>
+            <Button type="button" variant="outline" disabled={save.isPending} onClick={closeEditor}>{t("common.cancel")}</Button>
             <Button type="button" variant="destructive" loading={save.isPending} onClick={() => {
               if (!deletingBranch || save.isPending) return;
               save.mutate({ action: "delete_branch", branchId: deletingBranch.id }, { onSuccess: () => setEditor(null) });
-            }}>Hapus cabang</Button>
+            }}>{t("stores.branches.deleteAction")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

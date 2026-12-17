@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { ArrowDownUp, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ export function StockDrawer({
   branchName?: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const formId = `${id}-form`;
   const inputId = `${id}-quantity`;
@@ -38,13 +40,13 @@ export function StockDrawer({
   const previousStep = useRef(step);
   const confirmingReset = step === "confirm-reset";
   const resettingStock = step === "reset" || confirmingReset;
-  let title = "Histori stok";
-  if (step === "mutation") title = "Perbarui stok";
-  if (step === "reset") title = "Reset stok";
-  if (confirmingReset) title = "Konfirmasi reset stok";
-  let submitLabel = "Simpan";
-  if (step === "reset") submitLabel = "Lanjutkan";
-  if (confirmingReset) submitLabel = "Reset stok";
+  let title = t("stock.drawer.historyTitle");
+  if (step === "mutation") title = t("stock.drawer.updateTitle");
+  if (step === "reset") title = t("stock.drawer.resetTitle");
+  if (confirmingReset) title = t("stock.drawer.confirmResetTitle");
+  let submitLabel = t("common.save");
+  if (step === "reset") submitLabel = t("common.continue");
+  if (confirmingReset) submitLabel = t("stock.drawer.resetAction");
   const [change, setChange] = useState("");
   const [note, setNote] = useState("");
   const quantity = Number(change);
@@ -64,7 +66,7 @@ export function StockDrawer({
     onError: (error) => {
       toast.error(
         isAxiosError<{ msg?: string }>(error)
-          ? error.response?.data?.msg || "Gagal menyimpan perubahan stok."
+          ? error.response?.data?.msg || t("stock.drawer.saveError")
           : error.message,
       );
     },
@@ -100,7 +102,7 @@ export function StockDrawer({
 
   const currentStock = (
     <p className="flex items-baseline justify-between gap-3 font-medium">
-      <span>Stok saat ini</span>
+      <span>{t("stock.currentStock")}</span>
       <span className="text-lg font-semibold tabular-nums">{item.quantity}</span>
     </p>
   );
@@ -115,7 +117,9 @@ export function StockDrawer({
       <DrawerTrigger asChild>
         <button
           type="button"
-          aria-label={`Histori stok ${item.product_name}${branchName ? ` di ${branchName}` : ""}`}
+          aria-label={branchName
+            ? t("stock.drawer.triggerBranchAria", { name: item.product_name, branch: branchName })
+            : t("stock.drawer.triggerAria", { name: item.product_name })}
           className="bento-surface flex h-full w-full items-center gap-3 p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
         >
           {children}
@@ -132,10 +136,10 @@ export function StockDrawer({
             <DrawerFooter>
               <div className="modal-actions">
                 <Button type="button" variant="outline" onClick={() => setStep("reset")}>
-                  <RotateCcw aria-hidden="true" /> Reset stok
+                  <RotateCcw aria-hidden="true" /> {t("stock.drawer.resetAction")}
                 </Button>
                 <Button type="button" onClick={() => setStep("mutation")}>
-                  <ArrowDownUp aria-hidden="true" /> Perbarui stok
+                  <ArrowDownUp aria-hidden="true" /> {t("stock.drawer.updateAction")}
                 </Button>
               </div>
             </DrawerFooter>
@@ -153,15 +157,15 @@ export function StockDrawer({
                 <div className="space-y-3 rounded-xl border p-3">
                   <dl className="grid grid-cols-2 gap-3">
                     <div>
-                      <dt className="text-xs text-muted-foreground">Stok saat ini</dt>
+                      <dt className="text-xs text-muted-foreground">{t("stock.currentStock")}</dt>
                       <dd className="text-lg font-semibold tabular-nums">{item.quantity}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Stok baru</dt>
+                      <dt className="text-xs text-muted-foreground">{t("stock.drawer.newStock")}</dt>
                       <dd className="text-lg font-semibold tabular-nums">{quantity}</dd>
                     </div>
                   </dl>
-                  <p className="text-sm text-destructive">Riwayat stok produk ini akan dihapus.</p>
+                  <p className="text-sm text-destructive">{t("stock.drawer.confirmResetNotice")}</p>
                 </div>
               )}
               {!confirmingReset && (
@@ -169,32 +173,32 @@ export function StockDrawer({
                   {currentStock}
                   {resettingStock && (
                     <p className="rounded-lg bg-destructive-muted p-3 text-sm text-destructive">
-                      Riwayat stok sebelumnya akan dihapus setelah reset dikonfirmasi.
+                      {t("stock.drawer.resetNotice")}
                     </p>
                   )}
                   <div className="space-y-2">
                     <label htmlFor={inputId} className="block font-medium">
-                      {resettingStock ? "Jumlah stok baru" : "Perubahan stok"}
+                      {resettingStock ? t("stock.drawer.newStockLabel") : t("stock.drawer.deltaLabel")}
                     </label>
                     <Input
                       id={inputId}
                       inputMode={resettingStock ? "numeric" : undefined}
                       value={change}
                       disabled={update.isPending}
-                      placeholder={resettingStock ? "Contoh: 10" : "10 atau -10"}
+                      placeholder={resettingStock ? t("stock.drawer.newStockPlaceholder") : t("stock.drawer.deltaPlaceholder")}
                       onChange={(event) => setChange(event.target.value)}
                     />
                   </div>
                   <div className="space-y-2">
                     <label htmlFor={noteId} className="block font-medium">
-                      Catatan
+                      {t("stock.drawer.noteLabel")}
                     </label>
                     <Textarea
                       id={noteId}
                       name="note"
                       value={note}
                       disabled={update.isPending}
-                      placeholder="Catatan (opsional)"
+                      placeholder={t("stock.drawer.notePlaceholder")}
                       onChange={(event) => setNote(event.target.value)}
                     />
                   </div>
@@ -209,7 +213,7 @@ export function StockDrawer({
                   disabled={update.isPending}
                   onClick={confirmingReset ? () => setStep("reset") : returnToHistory}
                 >
-                  {confirmingReset ? "Kembali" : "Batal"}
+                  {confirmingReset ? t("common.back") : t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -16,18 +17,20 @@ import {
 } from "@/components/ui/dialog";
 import { resetDemoData } from "./demo-reset-api";
 
-function resetErrorMessage(error: Error) {
-  if (isAxiosError<{ msg?: string }>(error)) {
-    if (error.response?.status === 404) return "Reset data demo tidak tersedia di server ini.";
-    if (!error.response) return "Server belum mengonfirmasi hasil reset. Periksa data sebelum mencoba lagi.";
-    return error.response.data?.msg || "Gagal mereset data demo.";
-  }
-  return error.message;
-}
-
 export function DemoResetButton({ className }: { className: string }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
+
+  function resetErrorMessage(error: Error) {
+    if (isAxiosError<{ msg?: string }>(error)) {
+      if (error.response?.status === 404) return t("profile.demoReset.notAvailableError");
+      if (!error.response) return t("profile.demoReset.unconfirmedError");
+      return error.response.data?.msg || t("profile.demoReset.failedError");
+    }
+    return error.message;
+  }
+
   const reset = useMutation({
     mutationFn: resetDemoData,
     meta: { toast: false },
@@ -35,7 +38,7 @@ export function DemoResetButton({ className }: { className: string }) {
       setOpen(false);
       if (!applied) return;
       void queryClient.resetQueries();
-      toast.success("Data demo berhasil direset.");
+      toast.success(t("profile.demoReset.success"));
     },
   });
 
@@ -48,17 +51,14 @@ export function DemoResetButton({ className }: { className: string }) {
       <DialogTrigger asChild>
         <button type="button" className={className}>
           <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
-          <span className="font-medium">Reset Data Demo</span>
+          <span className="font-medium">{t("profile.demoReset.button")}</span>
         </button>
       </DialogTrigger>
       <DialogContent role="alertdialog" closeDisabled={reset.isPending}>
         <DialogHeader>
-          <DialogTitle>Reset data demo?</DialogTitle>
+          <DialogTitle>{t("profile.demoReset.confirmTitle")}</DialogTitle>
           <DialogDescription>
-            Seluruh produk, transaksi, dan riwayat shift akan dihapus. Cabang,
-            kategori, dan pengaturan toko akan dikembalikan ke kondisi awal.
-            Draft pesanan di perangkat ini juga akan dihapus. Akun tetap
-            tersimpan. Perangkat lain harus login ulang.
+            {t("profile.demoReset.confirmDesc")}
           </DialogDescription>
         </DialogHeader>
         {reset.isError && (
@@ -68,10 +68,10 @@ export function DemoResetButton({ className }: { className: string }) {
         )}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={reset.isPending} onClick={() => setOpen(false)}>
-            Batal
+            {t("common.cancel")}
           </Button>
           <Button type="button" variant="destructive" loading={reset.isPending} onClick={() => reset.mutate()}>
-            Reset data demo
+            {t("profile.demoReset.confirmAction")}
           </Button>
         </DialogFooter>
       </DialogContent>

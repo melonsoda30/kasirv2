@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import {
   Banknote,
   Check,
@@ -93,13 +94,6 @@ import { PaymentLeaveDialog } from "./payment-leave-dialog";
 
 type DrawerStep = "fee" | "discount" | "cash" | "qris" | "proof";
 
-const drawerTitles: Record<DrawerStep, string> = {
-  fee: "Tambah biaya tambahan",
-  discount: "Tambah diskon",
-  cash: "Nominal Dibayarkan",
-  qris: "Pembayaran QRIS",
-  proof: "Upload Bukti Pembayaran",
-};
 const paymentIcons = { cash: Banknote, qris: QrCode, noncash: CreditCard };
 
 type CompletedPayment = PaymentReceipt & {
@@ -122,6 +116,7 @@ export function PaymentPage({
   pending?: boolean;
   returnSession?: string;
 }) {
+  const { t } = useTranslation();
   const account = useAuthStore((state) => state.session?.account);
   const cashierMode = useAuthStore((state) => usesCashierMode(state.session));
   const draftOwner = useAuthStore((state) => orderOwner(state.session));
@@ -167,7 +162,7 @@ export function PaymentPage({
 
   return (
     <PageLayout
-      title="Pembayaran"
+      title={t("cashier.payment.title")}
       prevLink={prevLink}
       prevSearch={prevSearch}
       branchSwitcher={null}
@@ -181,7 +176,7 @@ export function PaymentPage({
       )}
       {!receipt && isLoading && (
         <SkeletonGroup
-          label="Memuat pesanan"
+          label={t("cashier.order.loadingOrder")}
           className="pb-[calc(8rem+env(safe-area-inset-bottom))]"
         >
           <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -210,7 +205,7 @@ export function PaymentPage({
             loading={detail.isFetching}
             onClick={() => void detail.refetch()}
           >
-            Coba lagi
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -234,15 +229,15 @@ export function PaymentPage({
       {showCheckout && !hasItems && (
         <div className="bento-surface mx-auto max-w-lg space-y-4 p-5 text-center">
           <p role="status" className="text-sm text-muted-foreground">
-            {wrongBranch && "Cabang pesanan tidak sesuai dengan cabang kasir."}
+            {wrongBranch && t("cashier.order.wrongBranch")}
             {!wrongBranch &&
               pending &&
-              "Pesanan ini sudah tidak menunggu pembayaran."}
-            {!pending && "Pesanan tidak tersedia atau belum memiliki produk."}
+              t("cashier.payment.orderNoLongerPending")}
+            {!pending && t("cashier.payment.orderUnavailable")}
           </p>
           <Button asChild variant="outline">
             <Link to={prevLink} search={prevSearch}>
-              {pending ? "Kembali ke antrean" : "Kembali ke Order"}
+              {pending ? t("cashier.order.backToQueue") : t("cashier.payment.backToOrder")}
             </Link>
           </Button>
         </div>
@@ -258,6 +253,7 @@ function PaymentCompleteDrawer({
   receipt: CompletedPayment;
   returnSession?: string;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const navigate = useNavigate();
   const itemCount = receipt.order.items.reduce(
@@ -291,20 +287,20 @@ function PaymentCompleteDrawer({
               className="size-12 shrink-0 fill-success-indicator text-status-icon-foreground"
               aria-hidden="true"
             />
-            Pembayaran selesai
+            {t("cashier.payment.completeTitle")}
           </DrawerTitle>
           <DrawerDescription className="wrap-anywhere">
             {receipt.order.name === receipt.transactionId
-              ? "Rincian pembelian"
+              ? t("cashier.payment.purchaseDetails")
               : receipt.order.name}
           </DrawerDescription>
         </DrawerHeader>
         <DrawerBody className="space-y-3">
-          <section aria-label="Produk dibeli" className="bento-surface px-4">
+          <section aria-label={t("cashier.payment.purchasedProducts")} className="bento-surface px-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b py-3">
-              <h3 className="font-semibold">Produk dibeli</h3>
+              <h3 className="font-semibold">{t("cashier.payment.purchasedProducts")}</h3>
               <span className="text-xs text-muted-foreground">
-                {formatNominal(itemCount)} item
+                {t("cashier.order.itemCount", { count: formatNominal(itemCount) })}
               </span>
             </div>
             <ul className="divide-y">
@@ -314,7 +310,7 @@ function PaymentCompleteDrawer({
             </ul>
             {receipt.order.note?.trim() && (
               <div className="space-y-1 border-t py-3">
-                <h3 className="font-medium">Catatan pesanan</h3>
+                <h3 className="font-medium">{t("cashier.note.label")}</h3>
                 <p className="wrap-anywhere whitespace-pre-wrap text-muted-foreground">
                   {receipt.order.note.trim()}
                 </p>
@@ -322,18 +318,18 @@ function PaymentCompleteDrawer({
             )}
           </section>
           <section
-            aria-label="Ringkasan pembayaran"
+            aria-label={t("cashier.payment.summaryTitle")}
             className="bento-surface space-y-3 p-4"
           >
-            <h3 className="font-semibold">Ringkasan pembayaran</h3>
+            <h3 className="font-semibold">{t("cashier.payment.summaryTitle")}</h3>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="min-w-0">Metode pembayaran</dt>
+                <dt className="min-w-0">{t("sales.paymentMethod")}</dt>
                 <dd className="wrap-anywhere text-right font-medium">
                   {receipt.method.title}
                 </dd>
               </div>
-              <TotalRow label="Subtotal produk" amount={receipt.subtotal} />
+              <TotalRow label={t("sales.detail.productSubtotal")} amount={receipt.subtotal} />
               {receipt.additionalPrices.map(({ title, value }, index) => (
                 <TotalRow key={`fee-${index}`} label={title} amount={value} />
               ))}
@@ -349,23 +345,23 @@ function PaymentCompleteDrawer({
                 />
               ))}
               {receipt.taxAmount > 0 && (
-                <TotalRow label="PPN" amount={receipt.taxAmount} />
+                <TotalRow label={t("sales.detail.tax")} amount={receipt.taxAmount} />
               )}
               {receipt.methodFeeAmount > 0 && (
                 <TotalRow
-                  label="Fee pembayaran"
+                  label={t("sales.detail.paymentFee")}
                   amount={receipt.methodFeeAmount}
                 />
               )}
               <TotalRow
-                label="Total pembayaran"
+                label={t("sales.refund.totalPayment")}
                 amount={receipt.total}
                 className="border-t pt-2 text-base font-semibold"
               />
               {receipt.method.kind === "cash" && (
                 <>
-                  <TotalRow label="Dibayarkan" amount={receipt.paid} />
-                  <TotalRow label="Kembali" amount={receipt.change} />
+                  <TotalRow label={t("sales.detail.paidLabel")} amount={receipt.paid} />
+                  <TotalRow label={t("sales.paymentEditor.changeLabel")} amount={receipt.change} />
                 </>
               )}
             </dl>
@@ -373,14 +369,14 @@ function PaymentCompleteDrawer({
 
           {(receipt.proofPreview || recordedProof?.url) && (
             <section
-              aria-label="Bukti pembayaran"
+              aria-label={t("sales.paymentEditor.proofTitle")}
               className="bento-surface overflow-hidden"
             >
-              <h3 className="border-b p-4 font-semibold">Bukti pembayaran</h3>
+              <h3 className="border-b p-4 font-semibold">{t("sales.paymentEditor.proofTitle")}</h3>
               {receipt.proofPreview && (
                 <ImagePreview
                   src={receipt.proofPreview}
-                  label="Bukti pembayaran yang diunggah"
+                  label={t("cashier.payment.uploadedProofLabel")}
                 />
               )}
               {!receipt.proofPreview && recordedProof?.url && (
@@ -390,7 +386,7 @@ function PaymentCompleteDrawer({
                   rel="noopener noreferrer"
                   className="block p-4 font-medium text-link underline"
                 >
-                  Buka bukti pembayaran
+                  {t("sales.detail.openProof")}
                 </a>
               )}
             </section>
@@ -398,7 +394,7 @@ function PaymentCompleteDrawer({
         </DrawerBody>
         <DrawerFooter>
           <DrawerClose asChild>
-            <Button type="button">Selesai</Button>
+            <Button type="button">{t("common.done")}</Button>
           </DrawerClose>
         </DrawerFooter>
       </DrawerContent>
@@ -423,6 +419,14 @@ function PaymentForm({
   methodsQuery: ReturnType<typeof usePaymentMethods>;
   onComplete: (receipt: CompletedPayment) => void;
 }) {
+  const { t } = useTranslation();
+  const drawerTitles: Record<DrawerStep, string> = {
+    fee: t("sales.paymentEditor.addFeeTitle"),
+    discount: t("sales.paymentEditor.addDiscountTitle"),
+    cash: t("cashier.payment.cashDrawerTitle"),
+    qris: t("cashier.payment.qrisDrawerTitle"),
+    proof: t("cashier.payment.proofDrawerTitle"),
+  };
   const requiresShift = !isAdminAccount(account);
   const cashSession = useCashSession(requiresShift);
   const queryClient = useQueryClient();
@@ -523,8 +527,8 @@ function PaymentForm({
       value: selectedDiscount.value,
     };
   let drawerTitle = drawer && drawerTitles[drawer];
-  if (selectedFee) drawerTitle = "Edit biaya tambahan";
-  if (selectedDiscount) drawerTitle = "Edit diskon";
+  if (selectedFee) drawerTitle = t("sales.paymentEditor.editFeeTitle");
+  if (selectedDiscount) drawerTitle = t("sales.paymentEditor.editDiscountTitle");
   const change = paid === null ? 0 : Math.max(0, paid - totals.total);
   const canPayCash = paid !== null && paid >= totals.total;
   const trialLimitReached = hasReachedTrialLimit(account);
@@ -643,7 +647,7 @@ function PaymentForm({
       (!pendingSale &&
         (store.owner !== draftOwner || !store.orders.includes(order)))
     ) {
-      setSaveError("Pesanan berubah. Buka ulang pembayaran dari cart.");
+      setSaveError(t("cashier.payment.orderChangedError"));
       return;
     }
     saving.current = true;
@@ -659,11 +663,11 @@ function PaymentForm({
       ) {
         setDrawer(null);
         throw new Error(
-          "Buka shift dari Order atau Profil sebelum menyimpan pembayaran.",
+          t("cashier.payment.openShiftSaveError"),
         );
       }
       if (orderOwner(useAuthStore.getState().session) !== draftOwner)
-        throw new Error("Cabang atau akun berubah. Buka ulang pembayaran.");
+        throw new Error(t("cashier.payment.accountChangedError"));
       if (blockTrialPayment()) return;
       const payment: PaymentReceipt = {
         ...totals,
@@ -732,7 +736,7 @@ function PaymentForm({
       const message =
         error instanceof Error
           ? error.message
-          : "Pembayaran gagal disimpan. Coba lagi.";
+          : t("cashier.payment.saveFailedError");
       if (requiresShift && /buka shift/i.test(message)) setDrawer(null);
       setSaveError(message);
     } finally {
@@ -749,10 +753,10 @@ function PaymentForm({
       >
         <header className="border-b p-4 sm:p-5">
           <h2 id="product-summary" className="text-sm font-semibold">
-            Ringkasan Produk
+            {t("cashier.payment.productSummaryTitle")}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            {order.name} ({itemCount} item)
+            {order.name} ({t("cashier.order.itemCount", { count: itemCount })})
           </p>
         </header>
         <ul className="divide-y px-4 sm:px-5">
@@ -762,7 +766,7 @@ function PaymentForm({
         </ul>
         {pendingSale && order.note && (
           <div className="space-y-1 border-t p-4 text-sm">
-            <p className="font-medium">Catatan pesanan</p>
+            <p className="font-medium">{t("cashier.note.label")}</p>
             <p className="whitespace-pre-wrap break-words">{order.note}</p>
           </div>
         )}
@@ -779,7 +783,7 @@ function PaymentForm({
             disabled={busy}
             onClick={() => openAdjustment("fee")}
           >
-            <Plus aria-hidden="true" /> Tambah biaya
+            <Plus aria-hidden="true" /> {t("sales.paymentEditor.addFee")}
           </Button>
           <Button
             type="button"
@@ -788,7 +792,7 @@ function PaymentForm({
             disabled={busy}
             onClick={() => openAdjustment("discount")}
           >
-            <Tag aria-hidden="true" /> Tambah diskon
+            <Tag aria-hidden="true" /> {t("sales.paymentEditor.addDiscount")}
           </Button>
         </div>
       </section>
@@ -798,10 +802,10 @@ function PaymentForm({
         aria-labelledby="payment-methods"
       >
         <h2 id="payment-methods" className="text-sm font-semibold">
-          Metode Pembayaran
+          {t("cashier.payment.paymentMethodsTitle")}
         </h2>
         {methodsQuery.isPending && (
-          <SkeletonGroup label="Memuat metode pembayaran" className="space-y-2">
+          <SkeletonGroup label={t("sales.paymentEditor.loadingMethods")} className="space-y-2">
             <Skeleton className="h-11 w-full rounded-xl" />
             <Skeleton className="h-11 w-full rounded-xl" />
           </SkeletonGroup>
@@ -809,7 +813,7 @@ function PaymentForm({
         {methodsQuery.isError && (
           <div className="flex items-center justify-between gap-2">
             <p role="alert" className="text-sm text-muted-foreground">
-              Metode pembayaran gagal dimuat.
+              {t("sales.paymentLoadError")}
             </p>
             <Button
               type="button"
@@ -818,13 +822,13 @@ function PaymentForm({
               loading={methodsQuery.isFetching}
               onClick={() => void methodsQuery.refetch()}
             >
-              Coba lagi
+              {t("common.retry")}
             </Button>
           </div>
         )}
         {methodsQuery.isSuccess && !methods.length && (
           <p className="text-sm text-muted-foreground">
-            Belum ada metode pembayaran aktif.
+            {t("sales.paymentEditor.noActiveMethods")}
           </p>
         )}
         {methods.length > 0 && (
@@ -891,13 +895,13 @@ function PaymentForm({
         >
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <h2 id="payment-total" className="text-sm font-semibold">
-              Ringkasan Pembayaran
+              {t("cashier.payment.summaryTitle")}
             </h2>
-            {readyToPay && <StatusBadge tone="ready">Siap dibayar</StatusBadge>}
+            {readyToPay && <StatusBadge tone="ready">{t("cashier.payment.readyToPay")}</StatusBadge>}
           </div>
           <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain">
             <dl className="space-y-2 text-sm">
-              <TotalRow label="Subtotal produk" amount={totals.subtotal} />
+              <TotalRow label={t("sales.detail.productSubtotal")} amount={totals.subtotal} />
               {(pendingPayment?.fees ?? feeList).map(
                 ({ title, value }, index) => (
                   <TotalRow
@@ -927,45 +931,46 @@ function PaymentForm({
                 />
               ))}
               {totals.taxAmount > 0 && (
-                <TotalRow label="PPN" amount={totals.taxAmount} />
+                <TotalRow label={t("sales.detail.tax")} amount={totals.taxAmount} />
               )}
               {totals.methodFeeAmount > 0 && (
-                <TotalRow label="Fee" amount={totals.methodFeeAmount} />
+                <TotalRow label={t("cashier.payment.feeLabel")} amount={totals.methodFeeAmount} />
               )}
               <TotalRow
-                label="Total pembayaran"
+                label={t("sales.refund.totalPayment")}
                 amount={totals.total}
                 className="border-t pt-2 text-base font-semibold"
               />
               {isCash && (
                 <>
                   <div className="flex items-center justify-between gap-3">
-                    <dt>Dibayarkan</dt>
+                    <dt>{t("sales.detail.paidLabel")}</dt>
                     <dd>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         aria-label={
-                          "Edit nominal dibayarkan" +
-                          (paid === null ? "" : " " + formatCurrency(paid))
+                          paid === null
+                            ? t("cashier.payment.editPaidAria")
+                            : t("cashier.payment.editPaidAmountAria", { amount: formatCurrency(paid) })
                         }
                         onClick={() => openCash()}
                         disabled={busy}
                         className="tabular-nums"
                       >
-                        {paid === null ? "Isi nominal" : formatCurrency(paid)}{" "}
+                        {paid === null ? t("cashier.payment.enterAmount") : formatCurrency(paid)}{" "}
                         <Pencil aria-hidden="true" />
                       </Button>
                     </dd>
                   </div>
-                  <TotalRow label="Kembali" amount={change} />
+                  <TotalRow label={t("sales.paymentEditor.changeLabel")} amount={change} />
                 </>
               )}
             </dl>
             {isCash && paid !== null && !canPayCash && (
               <p role="status" className="text-sm text-warning-foreground">
-                Nominal kurang {formatCurrency(totals.total - paid)}.
+                {t("cashier.payment.amountShort", { amount: formatCurrency(totals.total - paid) })}
               </p>
             )}
             {saveError && (!drawerOpen || drawer !== "proof") && (
@@ -992,13 +997,13 @@ function PaymentForm({
             onClick={() => {
               if (blockTrialPayment()) return;
               if (requiresShift && cashSession.isError) {
-                setSaveError("Status shift belum bisa diperiksa. Coba lagi.");
+                setSaveError(t("cashier.payment.shiftCheckRetryError"));
                 void cashSession.refetch();
                 return;
               }
               if (!shiftAllowsPayment) {
                 setSaveError(
-                  "Buka shift dari Order atau Profil sebelum menerima pembayaran.",
+                  t("cashier.payment.openShiftAcceptError"),
                 );
                 return;
               }
@@ -1014,7 +1019,7 @@ function PaymentForm({
               }
             }}
           >
-            Bayar
+            {t("cashier.payment.payButton")}
           </Button>
         </section>
       )}
@@ -1040,27 +1045,27 @@ function PaymentForm({
             <div className="drawer-step contents" key={drawer}>
               <DrawerHeader>
                 <DrawerTitle ref={drawerTitleRef} tabIndex={-1}>
-                  {unavailableMethod && "Metode pembayaran berubah"}
+                  {unavailableMethod && t("cashier.payment.methodChangedTitle")}
                   {!unavailableMethod &&
                     confirmingPayment &&
-                    "Konfirmasi pembayaran"}
+                    t("cashier.payment.confirmTitle")}
                   {!unavailableMethod && !confirmingPayment && drawerTitle}
                 </DrawerTitle>
                 {unavailableMethod && (
                   <DrawerDescription>
-                    Pilih metode pembayaran yang tersedia untuk melanjutkan.
+                    {t("cashier.payment.methodChangedDesc")}
                   </DrawerDescription>
                 )}
                 {!unavailableMethod && drawer === "cash" && (
                   <DrawerDescription>
-                    Total pembayaran {formatCurrency(totals.total)}
+                    {t("cashier.payment.totalAmountDesc", { amount: formatCurrency(totals.total) })}
                   </DrawerDescription>
                 )}
                 {!unavailableMethod && drawer === "qris" && (
                   <DrawerDescription>
                     {qrImage && !qrPending && !qrHasError
-                      ? `Pindai QRIS untuk membayar ${formatCurrency(totals.total)}.`
-                      : `Total pembayaran ${formatCurrency(totals.total)}`}
+                      ? t("cashier.payment.scanQrisDesc", { amount: formatCurrency(totals.total) })
+                      : t("cashier.payment.totalAmountDesc", { amount: formatCurrency(totals.total) })}
                   </DrawerDescription>
                 )}
                 {!unavailableMethod && drawer === "proof" && (
@@ -1073,7 +1078,7 @@ function PaymentForm({
                 <DrawerFooter>
                   <DrawerClose asChild>
                     <Button type="button" variant="outline">
-                      Pilih metode lain
+                      {t("cashier.payment.chooseAnotherMethod")}
                     </Button>
                   </DrawerClose>
                 </DrawerFooter>
@@ -1100,7 +1105,7 @@ function PaymentForm({
                     }}
                   >
                     <label className="grid gap-2 font-medium">
-                      Dibayarkan
+                      {t("sales.detail.paidLabel")}
                       <InputNominal
                         value={cashInput}
                         onValueChange={setCashInput}
@@ -1113,7 +1118,7 @@ function PaymentForm({
                     <div className="modal-actions">
                       <DrawerClose asChild>
                         <Button type="button" variant="outline">
-                          Batal
+                          {t("common.cancel")}
                         </Button>
                       </DrawerClose>
                       <Button
@@ -1121,7 +1126,7 @@ function PaymentForm({
                         form={cashFormId}
                         disabled={!cashInputValid}
                       >
-                        Simpan
+                        {t("common.save")}
                       </Button>
                     </div>
                   </DrawerFooter>
@@ -1131,7 +1136,7 @@ function PaymentForm({
                 <>
                   <DrawerBody>
                     {(qrPending || qrImagePending) && (
-                      <SkeletonGroup label="Memuat QRIS terbaru">
+                      <SkeletonGroup label={t("cashier.payment.loadingQris")}>
                         <Skeleton className="h-[min(12rem,35dvh)] w-full rounded-none" />
                       </SkeletonGroup>
                     )}
@@ -1139,7 +1144,7 @@ function PaymentForm({
                       <img
                         key={qrImage}
                         src={qrImage}
-                        alt="Kode QRIS toko"
+                        alt={t("cashier.payment.qrisCodeAlt")}
                         className={cn("h-auto w-full", qrImagePending && "hidden")}
                         onLoad={() => setLoadedQr(qrImage)}
                         onError={() => setFailedQr(qrImage)}
@@ -1147,12 +1152,12 @@ function PaymentForm({
                     )}
                     {!qrPending && qrHasError && (
                       <p role="alert" className="text-center text-destructive">
-                        QRIS terbaru gagal dimuat.
+                        {t("cashier.payment.qrisLoadError")}
                       </p>
                     )}
                     {!qrPending && !qrHasError && !qrImage && (
                       <p role="status" className="text-center text-muted-foreground">
-                        Gambar QRIS belum tersedia di pengaturan toko.
+                        {t("cashier.payment.qrisNotConfigured")}
                       </p>
                     )}
                   </DrawerBody>
@@ -1160,12 +1165,12 @@ function PaymentForm({
                     <div className="modal-actions">
                       <DrawerClose asChild>
                         <Button type="button" variant="outline">
-                          Batal
+                          {t("common.cancel")}
                         </Button>
                       </DrawerClose>
                       {qrHasError && (
                         <Button type="button" loading={qrPending} onClick={() => void refreshQr()}>
-                          Coba lagi
+                          {t("common.retry")}
                         </Button>
                       )}
                       {!qrHasError && (
@@ -1174,7 +1179,7 @@ function PaymentForm({
                           disabled={qrPending || (!!qrImage && loadedQr !== qrImage)}
                           onClick={() => setDrawer("proof")}
                         >
-                          Selanjutnya
+                          {t("cashier.payment.nextButton")}
                         </Button>
                       )}
                     </div>
@@ -1191,7 +1196,7 @@ function PaymentForm({
                         isQris && method?.image && "payment-step-body",
                       )}
                     >
-                      <p>Konfirmasi setelah pembayaran diterima.</p>
+                      <p>{t("cashier.payment.confirmAfterReceived")}</p>
                       {saveError && (
                         <p
                           role="alert"
@@ -1213,7 +1218,7 @@ function PaymentForm({
                             variant="outline"
                             disabled={busy}
                           >
-                            Batal
+                            {t("common.cancel")}
                           </Button>
                         </DrawerClose>
                         <Button
@@ -1222,7 +1227,7 @@ function PaymentForm({
                           disabled={busy}
                           onClick={() => void finish()}
                         >
-                          Selesaikan pembayaran
+                          {t("cashier.payment.completePaymentButton")}
                         </Button>
                       </div>
                     </DrawerFooter>
@@ -1267,6 +1272,7 @@ function TotalRow({
   onEdit?: () => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const formattedAmount = formatCurrency(amount);
   return (
     <div
@@ -1287,8 +1293,8 @@ function TotalRow({
             onClick={onEdit}
             aria-label={
               typeof label === "string"
-                ? `Edit ${label}, ${formattedAmount}`
-                : `Edit ${formattedAmount}`
+                ? t("cashier.payment.editRowLabelAria", { label, amount: formattedAmount })
+                : t("cashier.payment.editRowAmountAria", { amount: formattedAmount })
             }
             className="tabular-nums"
           >

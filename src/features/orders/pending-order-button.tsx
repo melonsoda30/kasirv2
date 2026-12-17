@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { getCashierBranch, isAdminAccount, useAuthStore, type Account } from '@/features/auth/auth-store'
@@ -14,6 +15,7 @@ export function PendingOrderButton({ account, order, onQueued, onShiftRequired }
   onQueued: () => void
   onShiftRequired: () => void
 }) {
+  const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
   const queryClient = useQueryClient()
@@ -36,11 +38,11 @@ export function PendingOrderButton({ account, order, onQueued, onShiftRequired }
         meta: { toast: false },
       })
       const method = payments.find(({ code }) => code === 'cash')
-      if (!method) throw new Error('Metode Tunai tidak aktif.')
+      if (!method) throw new Error(t('cashier.pending.cashInactiveError'))
 
       const store = useOrderStore.getState()
       if (orderOwner(useAuthStore.getState().session) !== owner || store.owner !== owner || !store.orders.includes(order)) {
-        throw new Error('Pesanan berubah. Buka ulang ringkasan pesanan.')
+        throw new Error(t('cashier.pending.orderChangedError'))
       }
 
       const totals = paymentTotals(order, [], [], method, ppnRate)
@@ -49,7 +51,7 @@ export function PendingOrderButton({ account, order, onQueued, onShiftRequired }
       if (current.owner === owner) {
         if (current.activeId === order.id) current.createOrder()
         current.removeOrder(order.id)
-        toast.success('Pesanan masuk antrean.')
+        toast.success(t('cashier.pending.queuedSuccess'))
       }
       onQueued()
       refreshCashSessionData(queryClient)
@@ -57,7 +59,7 @@ export function PendingOrderButton({ account, order, onQueued, onShiftRequired }
       void queryClient.invalidateQueries({ queryKey: ['products'] })
     } catch (error) {
       refreshCashSessionData(queryClient)
-      const message = error instanceof Error ? error.message : 'Pesanan gagal dimasukkan ke antrean.'
+      const message = error instanceof Error ? error.message : t('cashier.pending.queueError')
       if (requiresShift && /buka shift/i.test(message)) onShiftRequired()
       toast.error(message)
     } finally {
@@ -69,7 +71,7 @@ export function PendingOrderButton({ account, order, onQueued, onShiftRequired }
   return (
     <Button type="button" variant="outline" className="whitespace-normal"
       disabled={busy || !order.items.length} loading={busy} onClick={() => void queueOrder()}>
-      Masukkan ke antrean
+      {t('cashier.pending.button')}
     </Button>
   )
 }

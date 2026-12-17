@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { X } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -51,6 +52,7 @@ function DialogContent({
   wide?: boolean
   closeDisabled?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -70,7 +72,7 @@ function DialogContent({
             variant="ghost"
             size="icon"
             className="absolute top-2 right-2 z-10 text-muted-foreground"
-            aria-label="Tutup"
+            aria-label={t("common.close")}
             disabled={closeDisabled}
           >
             <X aria-hidden="true" />

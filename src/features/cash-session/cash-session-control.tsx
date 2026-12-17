@@ -8,6 +8,8 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Clock, RotateCcwClock } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -49,26 +51,18 @@ import {
 } from "./cash-session-query";
 
 type Step = "open" | "handover" | "close";
-const titles: Record<Step, string> = {
-  open: "Buka shift",
-  handover: "Serah terima",
-  close: "Tutup buku",
-};
-const formLabels = {
-  open: { cash: "Uang tunai awal di laci", submit: "Buka shift" },
-  handover: {
-    cash: "Uang tunai yang diserahkan",
-    submit: "Simpan serah terima",
-  },
-  close: { cash: "Uang tunai di laci", submit: "Konfirmasi tutup buku" },
-};
 const validCash = (value: string) =>
   value !== "" && Number.isSafeInteger(Number(value)) && Number(value) >= 0;
 
-function formatCashDifference(difference: number) {
-  if (difference === 0) return "Uang sesuai.";
-  const label = difference < 0 ? "kurang" : "lebih";
-  return `Uang ${label} ${formatCurrency(Math.abs(difference))}.`;
+function formatCashDifference(
+  t: TFunction,
+  difference: number,
+) {
+  if (difference === 0) return t("cashSession.control.cashExact");
+  const amount = formatCurrency(Math.abs(difference));
+  return difference < 0
+    ? t("cashSession.control.cashShort", { amount })
+    : t("cashSession.control.cashOver", { amount });
 }
 
 export function CashSessionControl({
@@ -82,6 +76,20 @@ export function CashSessionControl({
   closeSessionId?: string;
   ref?: Ref<{ openMenu: () => void }>;
 }) {
+  const { t } = useTranslation();
+  const titles: Record<Step, string> = {
+    open: t("cashSession.control.openShift"),
+    handover: t("cashSession.control.handover"),
+    close: t("cashSession.control.closeBook"),
+  };
+  const formLabels = {
+    open: { cash: t("cashSession.control.openingCashLabel"), submit: t("cashSession.control.openShift") },
+    handover: {
+      cash: t("cashSession.control.handoverCashLabel"),
+      submit: t("cashSession.control.saveHandover"),
+    },
+    close: { cash: t("cashSession.control.closingCashLabel"), submit: t("cashSession.control.confirmCloseBook") },
+  };
   const auth = useAuthStore((state) => state.session);
   const account = auth?.account;
   const branch = getCashierBranch(auth);
@@ -94,7 +102,7 @@ export function CashSessionControl({
       ? session
       : null;
   const canOpenAtBranch = !branch || account?.store?.branch_id === branch.id;
-  const shiftName = active?.shift_title || "Shift aktif";
+  const shiftName = active?.shift_title || t("cashSession.control.activeShift");
   const shiftHours =
     active?.shift_start && active.shift_end
       ? `${active.shift_start.slice(0, 5)}–${active.shift_end.slice(0, 5)}`
@@ -187,7 +195,7 @@ export function CashSessionControl({
     if (step === "close") {
       if (!active || blockedClose) return;
       if (difference !== undefined && difference < 0 && !notes.trim()) {
-        setError("Isi alasan selisih uang tunai.");
+        setError(t("cashSession.control.differenceReasonError"));
         notesRef.current?.focus();
         return;
       }
@@ -211,7 +219,7 @@ export function CashSessionControl({
           (previous) => previous && { ...previous, session: result.data },
         );
         if (result.warning) toast.warning(result.warning);
-        else toast.success("Shift dibuka.");
+        else toast.success(t("cashSession.control.openedSuccess"));
         setClosedAt("");
         setStep(null);
       } else if (step === "close" && active) {
@@ -229,8 +237,8 @@ export function CashSessionControl({
           (result.data.closing_cash ?? Number(cash)) -
           result.data.expected_cash;
         setClosedAt(result.data.closed_at.slice(11, 16));
-        toast.success("Shift ditutup.", {
-          description: formatCashDifference(actualDifference),
+        toast.success(t("cashSession.closedSuccess"), {
+          description: formatCashDifference(t, actualDifference),
         });
         setStep(null);
       } else if (step === "handover" && active) {
@@ -256,7 +264,7 @@ export function CashSessionControl({
               }
             : previous,
         );
-        toast.success("Serah terima dicatat.", {
+        toast.success(t("cashSession.control.handoverSuccess"), {
           description:
             formatShiftMessage(result.data.carry_over_note) || undefined,
         });
@@ -266,7 +274,7 @@ export function CashSessionControl({
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Permintaan shift gagal.";
+        error instanceof Error ? error.message : t("cashSession.control.requestFailed");
       if (error instanceof CashSessionError && error.pendingIds.length)
         setPendingIds(error.pendingIds);
       if (
@@ -293,7 +301,7 @@ export function CashSessionControl({
     <>
       {current.isError && (
         <div className="space-y-2">
-          <p role="alert">Status shift belum bisa diperiksa.</p>
+          <p role="alert">{t("cashSession.control.statusCheckError")}</p>
           <Button
             type="button"
             variant="outline"
@@ -301,12 +309,12 @@ export function CashSessionControl({
             loading={current.isFetching}
             onClick={() => void current.refetch()}
           >
-            Coba lagi
+            {t("common.retry")}
           </Button>
         </div>
       )}
       {current.isPending && (
-        <SkeletonGroup label="Memeriksa shift" className="space-y-2">
+        <SkeletonGroup label={t("cashSession.control.checkingShift")} className="space-y-2">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
         </SkeletonGroup>
@@ -317,7 +325,7 @@ export function CashSessionControl({
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <p className="min-w-0 break-words font-semibold">
                 {active.shift_title
-                  ? `Shift ${active.shift_title} aktif`
+                  ? t("cashSession.control.shiftTitleActive", { title: active.shift_title })
                   : shiftName}
               </p>
               {shiftHours && (
@@ -328,7 +336,7 @@ export function CashSessionControl({
             </div>
             {active.opened_at && (
               <p className="text-xs text-muted-foreground">
-                Dibuka pukul {active.opened_at.slice(11, 16)}
+                {t("cashSession.control.openedAt", { time: active.opened_at.slice(11, 16) })}
               </p>
             )}
             {/* <p className="break-all text-xs text-muted-foreground">
@@ -338,14 +346,14 @@ export function CashSessionControl({
           <CashSessionAmounts session={active} />
           {active.pending_count > 0 && (
             <p className="text-muted-foreground">
-              {active.pending_count} pesanan belum dibayar.
+              {t("cashSession.control.unpaidOrders", { count: active.pending_count })}
             </p>
           )}
           {handedOver && (
             <p className="text-muted-foreground">
-              Serah terima dicatat untuk{" "}
-              {active.handover_to_name || "kasir penerima"}. Lanjutkan tutup
-              buku.
+              {t("cashSession.control.handedOverTo", {
+                name: active.handover_to_name || t("cashSession.control.recipientCashierFallback"),
+              })}
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -355,30 +363,29 @@ export function CashSessionControl({
               disabled={handedOver}
               onClick={() => show("handover")}
             >
-              Serah terima
+              {t("cashSession.control.handover")}
             </Button>
             <Button type="button" onClick={() => show("close")}>
-              Tutup buku
+              {t("cashSession.control.closeBook")}
             </Button>
           </div>
         </div>
       )}
       {current.isSuccess && !active && !canOpenAtBranch && (
         <p role="status" className="text-muted-foreground">
-          Untuk membuka shift di {branch?.name}, gunakan akun yang terdaftar di
-          cabang ini.
+          {t("cashSession.control.branchAccountRequired", { branch: branch?.name })}
         </p>
       )}
       {canOpenShift && (
         <>
           <p className="font-semibold">
             {closedAt
-              ? `Shift ditutup pukul ${closedAt}`
-              : "Shift belum dibuka"}
+              ? t("cashSession.control.closedAt", { time: closedAt })
+              : t("cashSession.control.notOpenYet")}
           </p>
           {incoming.isPending && (
             <SkeletonGroup
-              label="Memeriksa serah terima shift"
+              label={t("cashSession.control.checkingHandover")}
               className="space-y-2"
             >
               <Skeleton className="h-4 w-3/4" />
@@ -388,21 +395,23 @@ export function CashSessionControl({
           {incoming.data?.map((session) => (
             <div key={session.session_id} className="space-y-2">
               <p>
-                Ada serah terima {formatCurrency(session.handover_amount ?? 0)}{" "}
-                dari {session.handover_from_user_name || session.user_name}.
+                {t("cashSession.control.incomingHandover", {
+                  amount: formatCurrency(session.handover_amount ?? 0),
+                  name: session.handover_from_user_name || session.user_name,
+                })}
               </p>
               <Button
                 className="w-full"
                 type="button"
                 onClick={() => show("open", session)}
               >
-                Terima dan buka shift
+                {t("cashSession.control.acceptAndOpen")}
               </Button>
             </div>
           ))}
           {!incoming.isPending && !incoming.data?.length && (
             <p className="text-muted-foreground">
-              Buka shift untuk menerima pembayaran.
+              {t("cashSession.control.openToAcceptPayment")}
             </p>
           )}
           {!incoming.data?.length && (!inPopover || !incoming.isPending) && (
@@ -411,7 +420,7 @@ export function CashSessionControl({
               type="button"
               onClick={() => show("open")}
             >
-              Buka shift
+              {t("cashSession.control.openShift")}
             </Button>
           )}
           {incoming.isError && (
@@ -421,7 +430,7 @@ export function CashSessionControl({
               loading={incoming.isFetching}
               onClick={() => void incoming.refetch()}
             >
-              Periksa ulang serah terima
+              {t("cashSession.control.recheckHandover")}
             </Button>
           )}
         </>
@@ -449,7 +458,7 @@ export function CashSessionControl({
                 )}
                 aria-hidden="true"
               />
-              {!active && (canOpenShift ? "Buka shift" : "Shift")}
+              {!active && (canOpenShift ? t("cashSession.control.openShift") : t("cashSession.title"))}
               {active && (
                 <span
                   className="grid max-w-36 min-w-0 overflow-hidden text-left"
@@ -476,7 +485,7 @@ export function CashSessionControl({
           <PopoverContent
             align="end"
             sideOffset={8}
-            aria-label="Shift"
+            aria-label={t("cashSession.title")}
             className="max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
             onCloseAutoFocus={(event) => {
               if (openingDrawer.current) {
@@ -495,7 +504,7 @@ export function CashSessionControl({
                 onClick={() => setPopoverOpen(false)}
               >
                 <Link to="/sesi-kas">
-                  <RotateCcwClock className="size-4" /> Riwayat shift
+                  <RotateCcwClock className="size-4" /> {t("cashSession.historyTitle")}
                 </Link>
               </Button>
             )}
@@ -504,7 +513,7 @@ export function CashSessionControl({
       ) : (
         <section
           className="space-y-2 rounded-lg border bg-background p-4 text-sm"
-          aria-label="Shift"
+          aria-label={t("cashSession.title")}
         >
           {status}
         </section>
@@ -545,12 +554,12 @@ export function CashSessionControl({
                   <>
                     <div className="space-y-2">
                       <label htmlFor={choiceId} className="font-medium">
-                        Shift kerja
+                        {t("cashSession.control.workShift")}
                       </label>
                       <SelectCombobox
                         id={choiceId}
                         searchable={false}
-                        placeholder="Pilih shift"
+                        placeholder={t("cashSession.control.selectShift")}
                         disabled={busy}
                         options={shifts.map(
                           ({ code, title, start_time, end_time }) => ({
@@ -563,13 +572,13 @@ export function CashSessionControl({
                       />
                       {!shifts.length && (
                         <p className="text-muted-foreground">
-                          Belum ada shift yang bisa dipilih.
+                          {t("cashSession.control.noSelectableShifts")}
                         </p>
                       )}
                       {chosenShift?.end_time &&
                         chosenShift.start_time > chosenShift.end_time && (
                           <p className="text-muted-foreground">
-                            Shift ini lewat tengah malam.
+                            {t("cashSession.control.overnightShift")}
                           </p>
                         )}
                     </div>
@@ -578,17 +587,17 @@ export function CashSessionControl({
                 {dialogStep === "handover" && (
                   <div className="space-y-2">
                     <label htmlFor={choiceId} className="font-medium">
-                      Kasir penerima
+                      {t("cashSession.control.recipientCashier")}
                     </label>
                     {candidates.isPending ? (
-                      <SkeletonGroup label="Memuat kasir">
+                      <SkeletonGroup label={t("cashSession.loadingCashiers")}>
                         <Skeleton className="h-10 w-full" />
                       </SkeletonGroup>
                     ) : (
                       <SelectCombobox
                         id={choiceId}
                         searchable={false}
-                        placeholder="Pilih kasir"
+                        placeholder={t("cashSession.control.selectCashier")}
                         disabled={busy || !candidates.data?.length}
                         options={
                           candidates.data?.map(({ id, fullname }) => ({
@@ -607,18 +616,17 @@ export function CashSessionControl({
                         loading={candidates.isFetching}
                         onClick={() => void candidates.refetch()}
                       >
-                        Muat ulang daftar kasir
+                        {t("cashSession.control.reloadCashiers")}
                       </Button>
                     )}
                     {candidates.data?.length === 0 && (
                       <p className="text-muted-foreground">
-                        Belum ada kasir yang bisa menerima serah terima.
+                        {t("cashSession.control.noRecipients")}
                       </p>
                     )}
                     {!!active?.pending_count && (
                       <p>
-                        {active.pending_count} pesanan belum dibayar akan
-                        dipindahkan saat penerima membuka shift.
+                        {t("cashSession.control.pendingTransferNotice", { count: active.pending_count })}
                       </p>
                     )}
                   </div>
@@ -626,9 +634,9 @@ export function CashSessionControl({
                 {dialogStep === "close" && blockedClose && (
                   <div className="space-y-2 rounded-lg border p-3">
                     <p>
-                      Selesaikan atau batalkan{" "}
-                      {active?.pending_count || unresolved.length} pesanan yang
-                      belum dibayar sebelum tutup buku.
+                      {t("cashSession.control.blockedCloseNotice", {
+                        count: active?.pending_count || unresolved.length,
+                      })}
                     </p>
                     {!!unresolved.length && (
                       <p className="break-words text-xs text-muted-foreground">
@@ -641,7 +649,7 @@ export function CashSessionControl({
                           to="/cart"
                           search={{ session: active?.session_id }}
                         >
-                          Lihat pesanan
+                          {t("cashSession.control.viewOrders")}
                         </Link>
                       </Button>
                       <Button
@@ -654,7 +662,7 @@ export function CashSessionControl({
                           });
                         }}
                       >
-                        Periksa lagi
+                        {t("cashSession.control.checkAgain")}
                       </Button>
                     </div>
                   </div>
@@ -677,18 +685,18 @@ export function CashSessionControl({
                       difference > 0 && "text-blue-700 dark:text-blue-400",
                     )}
                   >
-                    {formatCashDifference(difference)}
+                    {formatCashDifference(t, difference)}
                     {Math.abs(difference) >
                       (current.data?.cash_tolerance ?? 0) &&
-                      " Selisih di luar toleransi."}
+                      ` ${t("cashSession.control.differenceOutOfTolerance")}`}
                   </p>
                 )}
                 <label className="grid gap-2 font-medium">
                   {dialogStep === "close" &&
                   difference !== undefined &&
                   difference < 0
-                    ? "Alasan selisih"
-                    : "Catatan (opsional)"}
+                    ? t("cashSession.control.differenceReasonLabel")
+                    : t("cashSession.control.notesOptionalLabel")}
                   <Textarea
                     ref={notesRef}
                     value={notes}
@@ -707,7 +715,7 @@ export function CashSessionControl({
                 <div className="modal-actions">
                   <DrawerClose asChild>
                     <Button type="button" variant="outline" disabled={busy}>
-                      Batal
+                      {t("common.cancel")}
                     </Button>
                   </DrawerClose>
                   <Button
@@ -736,10 +744,11 @@ export function CashSessionControl({
 }
 
 export function CashSessionAmounts({ session }: { session: CashSession }) {
+  const { t } = useTranslation();
   const rows = [
-    ["Modal cash", session.opening_cash],
-    ["Tunai masuk", session.cash_in],
-    ["Saldo cash", session.expected_cash],
+    [t("cashSession.amounts.openingCash"), session.opening_cash],
+    [t("cashSession.amounts.cashIn"), session.cash_in],
+    [t("cashSession.amounts.expectedCash"), session.expected_cash],
   ] as const;
   return (
     <div className="grid gap-2">
@@ -754,7 +763,7 @@ export function CashSessionAmounts({ session }: { session: CashSession }) {
         ))}
       </dl>
       <dl className="flex justify-between gap-3 rounded-lg border p-3">
-        <dt>Omzet</dt>
+        <dt>{t("cashSession.amounts.revenue")}</dt>
         <dd className="shrink-0 font-semibold tabular-nums">
           {formatCurrency(session.omzet)}
         </dd>

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ export function LowStockReminder({ scope, products, ready }: {
   products: readonly Product[];
   ready: boolean;
 }) {
+  const { t } = useTranslation();
   const [reminderProducts, setReminderProducts] = useState<Product[]>([]);
   const hasLowStock = products.some((product) => isLowStock(product));
   const showReminder = useEffectEvent(() => {
@@ -68,10 +70,10 @@ export function LowStockReminder({ scope, products, ready }: {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TriangleAlert className="size-4 fill-warning-indicator text-status-icon-foreground" aria-hidden="true" />
-            Stok hampir habis
+            {t("cashier.lowStock.title")}
           </DialogTitle>
           <DialogDescription>
-            Periksa stok produk berikut dan isi ulang bila perlu.
+            {t("cashier.lowStock.description")}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -79,7 +81,7 @@ export function LowStockReminder({ scope, products, ready }: {
             {reminderProducts.map((product) => (
               <li key={productKey(product)} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span className="min-w-0 wrap-break-word font-medium">{product.title}</span>
-                <span className="shrink-0 text-muted-foreground tabular-nums">Sisa {product.stock}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">{t("cashier.lowStock.remaining", { count: product.stock })}</span>
               </li>
             ))}
           </ul>

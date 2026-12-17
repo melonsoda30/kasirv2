@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ImageOff, ImagePlus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -11,13 +12,14 @@ export interface UploadStatus {
 }
 
 export function ImagePreview({ src, label }: { src: string; label: string }) {
+  const { t } = useTranslation();
   return (
     <figure className="relative grid h-52 place-items-center bg-muted/45 p-4 sm:h-64">
       <SkeletonImage src={src} alt={label} className="absolute inset-0" imageClassName="size-full object-contain p-4"
         fallback={
           <figcaption className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
             <ImageOff className="size-5" aria-hidden="true" />
-            Pratinjau tidak tersedia
+            {t("common.image.previewUnavailable")}
           </figcaption>
         }
       />
@@ -31,9 +33,9 @@ export function ImageInput({
   onChange,
   onStatusChange,
   onFileChange,
-  label = "Foto produk",
+  label,
   removable = true,
-  removeLabel = "Hapus gambar",
+  removeLabel,
 }: {
   id: string;
   value: string;
@@ -44,6 +46,9 @@ export function ImageInput({
   removable?: boolean;
   removeLabel?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedLabel = label ?? t("common.image.defaultLabel");
+  const resolvedRemoveLabel = removeLabel ?? t("common.image.removeLabel");
   const inputRef = useRef<HTMLInputElement>(null);
   const operation = useRef(0);
   const [status, setStatus] = useState<UploadStatus>({
@@ -71,7 +76,7 @@ export function ImageInput({
     ) {
       updateStatus({
         busy: false,
-        error: "Gunakan JPG, PNG, atau WebP maksimal 5 MB.",
+        error: t("common.image.invalidFormat"),
       });
       return;
     }
@@ -97,7 +102,7 @@ export function ImageInput({
       if (operation.current === current)
         updateStatus({
           busy: false,
-          error: "Gambar gagal dibaca. Pilih file lain.",
+          error: t("common.image.readError"),
         });
     }
   }
@@ -111,7 +116,7 @@ export function ImageInput({
         accept="image/jpeg,image/png,image/webp"
         hidden
         disabled={status.busy}
-        aria-label={`Pilih ${label.toLowerCase()}`}
+        aria-label={t("common.image.selectAria", { label: resolvedLabel.toLowerCase() })}
         aria-describedby={`${id}-help${status.error ? ` ${id}-error` : ""}`}
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -120,7 +125,7 @@ export function ImageInput({
         }}
       />
       <span id={`${id}-label`} className="block text-sm font-medium">
-        {label}
+        {resolvedLabel}
       </span>
       <div
         className={cn(
@@ -151,13 +156,13 @@ export function ImageInput({
           if (inputRef.current?.matches(":disabled")) return;
           const { files } = event.dataTransfer;
           if (files.length > 1) {
-            updateStatus({ busy: false, error: "Pilih satu gambar." });
+            updateStatus({ busy: false, error: t("common.image.singleOnly") });
             return;
           }
           if (files[0]) void selectFile(files[0]);
         }}
       >
-        {value && <ImagePreview key={value} src={value} label={label} />}
+        {value && <ImagePreview key={value} src={value} label={resolvedLabel} />}
         <label
           id={`${id}-action`}
           htmlFor={id}
@@ -178,7 +183,7 @@ export function ImageInput({
         >
           {value && (
             <span className="px-2.5 py-1 text-foreground ">
-              Klik untuk mengganti gambar
+              {t("common.image.clickToReplace")}
             </span>
           )}
           {!value && (
@@ -187,9 +192,9 @@ export function ImageInput({
                 <ImagePlus className="size-5" aria-hidden="true" />
               </span>
               <span className="grid min-w-0 gap-0.5">
-                <span className="font-medium">{dragging ? "Lepas untuk memilih gambar" : "Pilih atau seret gambar"}</span>
+                <span className="font-medium">{dragging ? t("common.image.dropToSelect") : t("common.image.selectOrDrag")}</span>
                 <span id={`${id}-help`} className="text-xs text-muted-foreground">
-                  JPG, PNG, atau WebP. Maksimal 5 MB.
+                  {t("common.image.formatHelp")}
                 </span>
               </span>
             </>
@@ -201,8 +206,8 @@ export function ImageInput({
             size="icon-lg"
             variant="outline"
             className="absolute right-2 top-2 z-10 text-destructive"
-            aria-label={status.error ? "Abaikan pilihan gambar" : removeLabel}
-            title={status.error ? "Abaikan pilihan gambar" : removeLabel}
+            aria-label={status.error ? t("common.image.dismissError") : resolvedRemoveLabel}
+            title={status.error ? t("common.image.dismissError") : resolvedRemoveLabel}
             disabled={status.busy}
             onClick={() => {
               if (!status.error) {
@@ -216,14 +221,14 @@ export function ImageInput({
           </Button>
         )}
         {status.busy && (
-          <SkeletonGroup label="Memproses gambar" className="absolute inset-0 z-20 bg-background">
+          <SkeletonGroup label={t("common.image.processing")} className="absolute inset-0 z-20 bg-background">
             <Skeleton className="size-full rounded-none" />
           </SkeletonGroup>
         )}
       </div>
       {value && (
         <p id={`${id}-help`} className="text-xs text-muted-foreground">
-          JPG, PNG, atau WebP. Maksimal 5 MB.
+          {t("common.image.formatHelp")}
         </p>
       )}
       {status.error && (

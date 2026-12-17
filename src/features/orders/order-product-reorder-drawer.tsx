@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { ArrowUpDown } from "lucide-react";
 import { motion, Reorder } from "motion/react";
@@ -49,6 +50,7 @@ export function OrderProductReorderDrawer({
   open?: never;
   onOpenChange?: never;
 })) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState(new Map<string, DraftOrder>());
   const adminCatalog = useProductCatalog(branchId, !orderCatalog && (controlledOpen ?? open), "manual");
@@ -61,10 +63,10 @@ export function OrderProductReorderDrawer({
       queryClient.invalidateQueries({ queryKey: ["products", "catalog"] }),
       queryClient.invalidateQueries({ queryKey: ["products", "order-catalog"] }),
     ]),
-    meta: { toast: { success: "Urutan produk berhasil disimpan.", error: false } },
+    meta: { toast: { success: t("common.productReorder.saveSuccess"), error: false } },
   });
   const error = isAxiosError<{ msg?: string }>(saveOrder.error)
-    ? saveOrder.error.response?.data?.msg || "Gagal menyimpan urutan produk."
+    ? saveOrder.error.response?.data?.msg || t("common.productReorder.saveError")
     : saveOrder.error?.message;
   const productsByScope = new Map<string, Product[]>();
   const productsByKey = new Map<string, Product>();
@@ -139,8 +141,8 @@ export function OrderProductReorderDrawer({
             variant="outline"
             size="icon"
             className="shrink-0"
-            aria-label="Atur urutan produk"
-            title="Atur urutan produk"
+            aria-label={t("common.productReorder.title")}
+            title={t("common.productReorder.title")}
           >
             <ArrowUpDown aria-hidden="true" />
           </Button>
@@ -148,32 +150,32 @@ export function OrderProductReorderDrawer({
       )}
       <DrawerContent onCloseAutoFocus={onCloseAutoFocus}>
         <DrawerHeader>
-          <DrawerTitle>Atur urutan produk</DrawerTitle>
+          <DrawerTitle>{t("common.productReorder.title")}</DrawerTitle>
           <DrawerDescription>
-            Seret atau gunakan tombol panah untuk memindahkan produk.
+            {t("common.productReorder.description")}
           </DrawerDescription>
         </DrawerHeader>
         <motion.div layoutScroll className="modal-body space-y-4">
           {catalog.isPending && (
-            <SkeletonGroup label="Memuat produk">
+            <SkeletonGroup label={t("products.loading")}>
               <SkeletonRows />
             </SkeletonGroup>
           )}
           {catalog.isError && (
             <div className="space-y-2">
-              <p role="alert" className="text-destructive">Gagal memuat urutan produk.</p>
+              <p role="alert" className="text-destructive">{t("common.productReorder.loadError")}</p>
               <Button type="button" variant="outline" loading={catalog.isFetching} onClick={() => void catalog.refetch()}>
-                Coba lagi
+                {t("common.retry")}
               </Button>
             </div>
           )}
           {catalog.isSuccess && groups.length === 0 && (
-            <p className="text-muted-foreground">Belum ada produk.</p>
+            <p className="text-muted-foreground">{t("common.productReorder.empty")}</p>
           )}
           {error && <p role="alert" className="text-destructive">{error}</p>}
           {!orderIsCurrent && !saveOrder.isPending && (
             <p role="alert" className="text-destructive">
-              Daftar produk berubah. Buka kembali pengaturan urutan.
+              {t("common.productReorder.listChanged")}
             </p>
           )}
           {groups.map(({ scope, products, original, keys }) => {
@@ -187,7 +189,7 @@ export function OrderProductReorderDrawer({
                   values={keys}
                   onReorder={(next) => updateDraft(scope, original, next)}
                   className="divide-y"
-                  aria-label={`Susun produk ${name}`}
+                  aria-label={t("common.productReorder.groupAria", { name })}
                 >
                   {keys.map((key, index) => {
                     const product = productsByKey.get(key)!;
@@ -211,7 +213,7 @@ export function OrderProductReorderDrawer({
         <DrawerFooter actions>
           <DrawerClose asChild>
             <Button type="button" variant="outline" disabled={saveOrder.isPending}>
-              Batal
+              {t("common.cancel")}
             </Button>
           </DrawerClose>
           <Button
@@ -220,7 +222,7 @@ export function OrderProductReorderDrawer({
             loading={saveOrder.isPending}
             onClick={save}
           >
-            Simpan
+            {t("common.save")}
           </Button>
         </DrawerFooter>
       </DrawerContent>
