@@ -54,3 +54,51 @@ jobs:
             .htaccess
             .ftpquota
             favicon.ico
+
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          JOB_STATUS: ${{ job.status }}
+          DEPLOY_ENV: Staging
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK tidak diset, melewati notifikasi."
+            exit 0
+          fi
+
+          if [ "$JOB_STATUS" = "success" ]; then
+            TITLE="✅ Deploy Staging Berhasil"
+            COLOR=3066993
+          else
+            TITLE="❌ Deploy Staging Gagal ($JOB_STATUS)"
+            COLOR=15158332
+          fi
+
+          COMMIT_MSG=$(git log -1 --pretty=%s 2>/dev/null || echo "-")
+          SHORT_SHA=${GITHUB_SHA::7}
+
+          PAYLOAD=$(jq -n \
+            --arg title "$TITLE" \
+            --arg url "$RUN_URL" \
+            --argjson color "$COLOR" \
+            --arg env "$DEPLOY_ENV" \
+            --arg branch "$GITHUB_REF_NAME" \
+            --arg actor "$GITHUB_ACTOR" \
+            --arg commit "$SHORT_SHA - $COMMIT_MSG" \
+            '{
+              embeds: [{
+                title: $title,
+                url: $url,
+                color: $color,
+                fields: [
+                  { name: "Environment", value: $env, inline: true },
+                  { name: "Branch", value: $branch, inline: true },
+                  { name: "Triggered by", value: $actor, inline: true },
+                  { name: "Commit", value: $commit, inline: false }
+                ]
+              }]
+            }')
+
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK"
