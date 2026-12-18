@@ -66,7 +66,7 @@ function LoginPage() {
   const currentLanguageLabel =
     SUPPORTED_LANGUAGES.find((item) => item.value === currentLanguage)?.label ??
     "Indonesia";
-
+console.log('TEST DEPLOY GITHUB ACTIONS')
   useEffect(() => {
     if (!languageMenuOpen) return;
     function handlePointerDown(event: MouseEvent) {
