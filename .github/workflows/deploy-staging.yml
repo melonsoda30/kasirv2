@@ -69,10 +69,10 @@ jobs:
           fi
 
           if [ "$JOB_STATUS" = "success" ]; then
-            TITLE="✅ Deploy Staging Berhasil"
+            TITLE="[KASIRV2] - ✅ Deploy Staging Berhasil"
             COLOR=3066993
           else
-            TITLE="❌ Deploy Staging Gagal ($JOB_STATUS)"
+            TITLE="[KASIRV2] - ❌ Deploy Staging Gagal ($JOB_STATUS)"
             COLOR=15158332
           fi
 
