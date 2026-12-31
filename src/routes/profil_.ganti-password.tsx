@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -77,7 +77,8 @@ function ChangePasswordPage() {
 
 function ChangePasswordForm() {
   const { t } = useTranslation();
-  const [step, setStep] = useState<"verify" | "change" | "done">("verify");
+  const navigate = useNavigate();
+  const [step, setStep] = useState<"verify" | "change">("verify");
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -108,14 +109,15 @@ function ChangePasswordForm() {
       if (step === "verify") {
         await verifyCurrentPassword(current);
         setStep("change");
+        heading.current?.focus();
       } else {
         await changePassword(password);
         setCurrent("");
         setPassword("");
         setConfirmation("");
-        setStep("done");
+        toast.success(t("profile.password.doneHeading"));
+        await navigate({ to: "/profil" });
       }
-      heading.current?.focus();
     } catch (cause) {
       const fallback = t("profile.password.failedError");
       let message = cause instanceof Error ? cause.message : fallback;
@@ -140,76 +142,50 @@ function ChangePasswordForm() {
           >
             {step === "verify" && t("profile.password.verifyHeading")}
             {step === "change" && t("profile.password.changeHeading")}
-            {step === "done" && t("profile.password.doneHeading")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {step === "verify" && t("profile.password.verifyDesc")}
             {step === "change" && t("profile.password.changeDesc")}
-            {step === "done" && t("profile.password.doneDesc")}
           </p>
         </div>
-        {step !== "done" && (
-          <form key={step} onSubmit={submit} className="flow-panel space-y-4" aria-busy={busy}>
-            {step === "verify" ? (
+        <form key={step} onSubmit={submit} className="flow-panel space-y-4" aria-busy={busy}>
+          {step === "verify" ? (
+            <PasswordField
+              key="current"
+              id="current-password"
+              label={t("profile.password.currentLabel")}
+              value={current}
+              onChange={setCurrent}
+              autoComplete="current-password"
+              disabled={busy}
+            />
+          ) : (
+            <>
               <PasswordField
-                key="current"
-                id="current-password"
-                label={t("profile.password.currentLabel")}
-                value={current}
-                onChange={setCurrent}
-                autoComplete="current-password"
+                key="new"
+                id="new-password"
+                label={t("profile.password.newLabel")}
+                value={password}
+                onChange={setPassword}
+                autoComplete="new-password"
                 disabled={busy}
               />
-            ) : (
-              <>
-                <PasswordField
-                  key="new"
-                  id="new-password"
-                  label={t("profile.password.newLabel")}
-                  value={password}
-                  onChange={setPassword}
-                  autoComplete="new-password"
-                  disabled={busy}
-                />
-                <PasswordField
-                  id="confirm-password"
-                  label={t("profile.password.confirmLabel")}
-                  value={confirmation}
-                  onChange={setConfirmation}
-                  autoComplete="new-password"
-                  disabled={busy}
-                />
-              </>
-            )}
-
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" loading={busy} className="w-full">
-              {step === "verify" ? t("profile.password.verifyButton") : t("profile.password.saveButton")}
-            </Button>
-            {step === "change" && (
-              <Button
-                type="button"
-                variant="ghost"
+              <PasswordField
+                id="confirm-password"
+                label={t("profile.password.confirmLabel")}
+                value={confirmation}
+                onChange={setConfirmation}
+                autoComplete="new-password"
                 disabled={busy}
-                className="w-full"
-                onClick={() => {
-                  setStep("verify");
-                  setCurrent("");
-                  setPassword("");
-                  setConfirmation("");
-                  setError("");
-                }}
-              >
-                {t("profile.password.reverifyButton")}
-              </Button>
-            )}
-          </form>
-        )}
-        {step === "done" && (
-          <Button asChild className="w-full">
-            <Link to="/profil">{t("profile.password.backToProfile")}</Link>
+              />
+            </>
+          )}
+
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <Button type="submit" loading={busy} className="w-full">
+            {step === "verify" ? t("profile.password.verifyButton") : t("profile.password.saveButton")}
           </Button>
-        )}
+        </form>
       </div>
     </PageLayout>
   );
